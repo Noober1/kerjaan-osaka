@@ -4,7 +4,7 @@
 - ✅ Brainstorm linen (vendor, jendela kebutuhan, aturan pemakaian, format order, buffer)
 - [ ] Cek minpakuIN: seberapa jauh data ke depan, apakah daftar harian cukup tanpa buka detail tiap kamar, baris tanpa nomor kamar
 - [ ] Acceptance test: 3-4 skenario nyata dari user (pesan Jumat, pesan tengah minggu, menjelang 年末年始)
-- [ ] Kalender vendor: jadwal 納品, lead time, hari libur manual, jendela kebutuhan (TS murni + unit test)
+- ✅ Kalender vendor: jadwal 納品, lead time, hari libur manual, jendela kebutuhan (TS murni + unit test)
 - [ ] Parser tipe kamar: D/S/SF, prefix 高_, mapping nomor kamar ke tipe, error untuk tipe tidak dikenal (+ unit test)
 - [ ] Pemakaian per kamar: handuk (faktor f dari 泊数), pillow, sheet, duvet, bath mat, 抜き上げタオル per lokasi (+ unit test)
 - [ ] Order: agregasi per vendor/lokasi, tiga angka, buffer, pembulatan ke kemasan (+ unit test)
