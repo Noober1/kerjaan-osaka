@@ -8,7 +8,7 @@
 - ✅ Parser tipe kamar: D/S/SF, prefix 高_, mapping nomor kamar ke tipe, error untuk tipe tidak dikenal (+ unit test)
 - ✅ Pemakaian per kamar: handuk (faktor f dari 泊数), pillow, sheet, duvet, bath mat, 抜き上げタオル per lokasi (+ unit test)
 - ✅ Order: agregasi per vendor/lokasi, tiga angka, buffer, pembulatan ke kemasan (+ unit test)
-- [ ] Scraper minpakuIN (baca saja, jalan lokal atau worker, bukan di Vercel) + snapshot fixture
+- ✅ Scraper minpakuIN: jumlah kamar dibersihkan per hari per bulan (packages/scraper, baca saja, lokal, sambung ke Chrome lewat CDP karena sesi = session cookie) + fixture. Belum: daftar harian per kamar, house_id 心斎橋
 - [ ] Override manual (key lokasi + tanggal + kamar) dan diff terhadap sync
 - ✅ Form order: output siap salin ke sheet Excel, input manual 回収袋 / リネン袋
 
