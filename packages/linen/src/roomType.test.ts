@@ -20,6 +20,19 @@ describe("parseRoomType", () => {
     expect(parseRoomType(" D2_S1 ")).toEqual({ D: 2, S: 1, SF: 0 });
     expect(parseRoomType("S1_D2")).toEqual({ D: 2, S: 1, SF: 0 });
   });
+  test("nama Jepang dari minpakuIN: ダブル=D, シングル=S, ソファベッド=SF", () => {
+    expect(parseRoomType("ダブル2_シングル1_ソファベッド1")).toEqual({ D: 2, S: 1, SF: 1 });
+    expect(parseRoomType("ダブル2_シングル1")).toEqual({ D: 2, S: 1, SF: 0 });
+    expect(parseRoomType("ダブル3_ソファベッド1")).toEqual({ D: 3, S: 0, SF: 1 });
+    expect(parseRoomType("シングル3_ソファベッド1")).toEqual({ D: 0, S: 3, SF: 1 });
+    expect(parseRoomType("高_ダブル2")).toEqual({ D: 2, S: 0, SF: 0 });
+  });
+  test("nama Jepang: jenis ganda atau tanpa angka → error", () => {
+    expect(() => parseRoomType("ダブル2_D1")).toThrow(/Tipe kamar tidak dikenal/);
+    expect(() => parseRoomType("ダブル")).toThrow(/Tipe kamar tidak dikenal/);
+    expect(() => parseRoomType("ダブル0")).toThrow(/Tipe kamar tidak dikenal/);
+    expect(() => parseRoomType("トリプル2")).toThrow(/Tipe kamar tidak dikenal/);
+  });
   test("tipe tidak dikenal → error, bukan 0", () => {
     const bad = [
       "", "高_", "D", "SF", "D0", "D01", "X2", "d2", "Ｄ２", "高＿D2",

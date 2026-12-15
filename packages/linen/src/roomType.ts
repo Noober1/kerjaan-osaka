@@ -12,11 +12,14 @@ const ROOM_TYPES: Record<Site, Record<string, string>> = {
   shinsaibashi: { "01": "D2", "02": "D2", "03": "S3_SF1" },
 };
 
-const SEGMENT = /^(D|SF|S)([1-9]\d*)$/;
+/** Nama jenis kasur di minpakuIN → kode. */
+const JP_KIND: Record<string, BedKind> = { ダブル: "D", シングル: "S", ソファベッド: "SF" };
+const SEGMENT = /^(D|SF|S|ダブル|シングル|ソファベッド)([1-9]\d*)$/;
 const ROOM_NUMBER = /^[1-9]\d{2,3}$/;
 
 /**
- * "D2_S1_SF1" → { D: 2, S: 1, SF: 1 }. Prefix "高_" diabaikan (tidak mengubah jenis linen).
+ * "D2_S1_SF1" → { D: 2, S: 1, SF: 1 }. Nama Jepang dari minpakuIN juga diterima
+ * ("ダブル2_シングル1_ソファベッド1"). Prefix "高_" diabaikan (tidak mengubah jenis linen).
  * Kode yang tidak dikenal → error, tidak pernah dihitung 0.
  */
 export function parseRoomType(raw: string): BedCounts {
@@ -24,7 +27,7 @@ export function parseRoomType(raw: string): BedCounts {
   const out: BedCounts = { D: 0, S: 0, SF: 0 };
   for (const seg of code.split("_")) {
     const m = SEGMENT.exec(seg);
-    const kind = m?.[1] as BedKind | undefined;
+    const kind = m ? (JP_KIND[m[1]!] ?? (m[1] as BedKind)) : undefined;
     if (!m || !kind || out[kind] > 0) throw new Error(`Tipe kamar tidak dikenal: "${raw}"`);
     out[kind] = Number(m[2]);
   }
