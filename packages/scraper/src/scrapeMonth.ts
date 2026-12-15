@@ -33,7 +33,11 @@ export function dayUrl(houseId: number, date: IsoDate): string {
   return `${BASE_URL}?date=${date}&type=day&house_id=${houseId}`;
 }
 
-async function loadHtml(context: BrowserContext, url: string, readySelector: string): Promise<string> {
+export function reportUrl(reportId: number): string {
+  return `${BASE_URL}report/${reportId}`;
+}
+
+export async function loadHtml(context: BrowserContext, url: string, readySelector: string): Promise<string> {
   const page = await context.newPage();
   try {
     await page.goto(url, { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });

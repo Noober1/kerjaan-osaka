@@ -12,7 +12,7 @@
 - ✅ Scraper daftar harian per kamar (tampilan 日, kedua hotel: kuromon 3740, shinsaibashi 3485): nomor, tipe mentah, status, 泊数 ke/total, 大人/小人, jam CO/CI. Sweep live Des 2026–Jan 2027: 122 hari, jumlah baris = angka 月
 - ✅ Sambungkan scraper ke linen: parseRoomType menerima ダブル/シングル/ソファベッド, `toSyncRows` (RoomDay ke SyncRow, tipe divalidasi dengan tabel nomor kamar; baris tanpa kamar ke `unassigned`, entri ganda ke `duplicates`). Sweep live 124 hari: semua tipe cocok tabel. `guests`/`nights` sengaja kosong sampai halaman detail di-scrape
 - [ ] Input manual untuk baris `unassigned` (booking tanpa nomor kamar, contoh Shinsaibashi 25 Des 2026 dan 29 Jan 2027) dan tampilkan `duplicates` (803 Shinsaibashi 22 Des 2026) di panel
-- [ ] Cek 計人数 untuk OUT→空: daftar 日 hanya memuat tamu yang check-out; booking berikutnya ada di halaman detail /cleaner/report/<id> (次チェックイン情報)
+- ✅ 計人数/泊数 dari halaman detail /cleaner/report/<id> (次チェックイン情報): `parseReport`, `scrapeSyncDay` (CLI `--sync`) mengisi `guests`/`nights` di SyncRow, termasuk OUT→空 (check-in berikutnya di hari lain). Live 16–18 Des 2026, 59 kamar kedua hotel: semua punya booking berikutnya. Belum teruji: kamar tanpa booking berikutnya (blok 次チェックイン tidak ada → kosong → kapasitas ranjang)
 - [ ] Override manual (key lokasi + tanggal + kamar) dan diff terhadap sync
 - ✅ Form order: output siap salin ke sheet Excel, input manual 回収袋 / リネン袋
 

@@ -1,12 +1,15 @@
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
+import type { Site } from "@osaka/linen";
 import { HOUSES } from "./houses";
 import { CDP_PORT, DEFAULT_PROFILE_DIR, connectChrome, scrapeDay, scrapeMonth } from "./scrapeMonth";
+import { scrapeSyncDay } from "./scrapeSync";
 
 const USAGE = `Pakai:
   bun run scrape -- --chrome                              buka Chrome (port ${CDP_PORT}); login manual, biarkan tetap terbuka
   bun run scrape -- --site kuromon --month 2027-01        jumlah kamar per hari (tampilan 月)
   bun run scrape -- --site shinsaibashi --date 2026-12-16 daftar kamar hari itu (tampilan 日)
+  bun run scrape -- --site kuromon --date 2026-12-16 --sync   SyncRow lengkap (guests/nights dari halaman detail)
   (ganti --site dengan --house <house_id> kalau perlu)  site: ${Object.keys(HOUSES).join(", ")}`;
 
 function fail(message: string): never {
@@ -21,6 +24,7 @@ const { values } = parseArgs({
     month: { type: "string" },
     date: { type: "string" },
     chrome: { type: "boolean" },
+    sync: { type: "boolean" },
   },
 });
 
@@ -50,13 +54,17 @@ const houseId = resolveHouse();
 const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(values.month ?? "");
 const date = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(values.date ?? "")?.[0];
 if (!month === !date) fail("Beri tepat satu: --month YYYY-MM atau --date YYYY-MM-DD.");
+if (values.sync && (!date || values.site === undefined)) fail("--sync butuh --site dan --date.");
+const site = values.site as Site | undefined;
 
 try {
   const { context, disconnect } = await connectChrome();
   try {
-    const result = date
-      ? await scrapeDay(context, houseId, date)
-      : await scrapeMonth(context, houseId, { year: Number(month![1]), month: Number(month![2]) });
+    const result = values.sync
+      ? await scrapeSyncDay(context, site!, date!)
+      : date
+        ? await scrapeDay(context, houseId, date)
+        : await scrapeMonth(context, houseId, { year: Number(month![1]), month: Number(month![2]) });
     console.log(JSON.stringify(result, null, 2));
   } finally {
     await disconnect();

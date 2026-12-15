@@ -22,6 +22,19 @@ describe("toSyncRows", () => {
     }
   });
 
+  test("dengan booking berikutnya (detail): guests dan nights diisi dari 次チェックイン", () => {
+    const next = new Map([[29316175, { checkIn: "2026-12-16", checkOut: "2026-12-19", nights: 3, guests: 5 }]]);
+    const { rows } = toSyncRows("kuromon", DATE, parseDay(d16), next);
+    expect(rows[0]).toEqual({ site: "kuromon", date: DATE, room: "503", guests: 5, nights: 3 });
+    expect(rows[1]).not.toHaveProperty("guests");
+  });
+
+  test("tanpa booking berikutnya (null di peta): guests dan nights kosong → kapasitas ranjang", () => {
+    const next = new Map([[29316175, null]]);
+    const { rows } = toSyncRows("kuromon", DATE, parseDay(d16), next);
+    expect(rows[0]).toEqual({ site: "kuromon", date: DATE, room: "503" });
+  });
+
   test("baris tanpa nomor kamar masuk unassigned, bukan SyncRow", () => {
     const html = d16
       .replace(/(class="room-number[^"]*">)\s*ROOM #５０３\s*(<)/, "$1 $2")

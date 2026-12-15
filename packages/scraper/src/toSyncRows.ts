@@ -1,5 +1,6 @@
 import { checkRoom, type IsoDate, type Site, type SyncRow } from "@osaka/linen";
 import type { RoomDay } from "./parseDay";
+import type { NextStay } from "./parseReport";
 
 export interface SyncDay {
   rows: SyncRow[];
@@ -11,11 +12,16 @@ export interface SyncDay {
 
 /**
  * RoomDay (daftar 日) → SyncRow linen. Tipe di daftar divalidasi silang dengan tabel nomor kamar.
- * `guests` dan `nights` sengaja tidak diisi: 計人数/泊数 di 清掃リスト = booking berikutnya, sedangkan
- * daftar 日 hanya memuat tamu yang check-out. Kosong = roomUsage pakai kapasitas ranjang.
- * shortcut: isi guests/nights setelah halaman detail (次チェックイン情報) di-scrape.
+ * `guests`/`nights` = 計人数/泊数 booking BERIKUTNYA (SPEC), bukan tamu check-out di daftar 日, jadi hanya
+ * diisi dari `next` (halaman detail). Kosong = roomUsage pakai kapasitas ranjang.
  */
-export function toSyncRows(site: Site, date: IsoDate, days: readonly RoomDay[]): SyncDay {
+export function toSyncRows(
+  site: Site,
+  date: IsoDate,
+  days: readonly RoomDay[],
+  /** Booking berikutnya per reportId (dari halaman detail). Tanpa entri = guests/nights kosong. */
+  next: ReadonlyMap<number, NextStay | null> = new Map(),
+): SyncDay {
   const rows: SyncRow[] = [];
   const unassigned: RoomDay[] = [];
   const duplicates: RoomDay[] = [];
@@ -33,7 +39,8 @@ export function toSyncRows(site: Site, date: IsoDate, days: readonly RoomDay[]):
       continue;
     }
     seen.add(day.kamar);
-    rows.push({ site, date, room: day.kamar });
+    const stay = next.get(day.reportId);
+    rows.push(stay ? { site, date, room: day.kamar, guests: stay.guests, nights: stay.nights } : { site, date, room: day.kamar });
   }
   return { rows, unassigned, duplicates };
 }
