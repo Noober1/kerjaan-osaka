@@ -1,6 +1,8 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext } from "playwright-core";
+import type { IsoDate } from "@osaka/linen";
+import { parseDay, type RoomDay } from "./parseDay";
 import { parseMonth, type DayCount, type MonthRef } from "./parseMonth";
 
 const BASE_URL = "https://connect.hotelsmart.jp/cleaner/";
@@ -27,14 +29,27 @@ export function monthUrl(houseId: number, { year, month }: MonthRef): string {
   return `${BASE_URL}?date=${date}&type=month&house_id=${houseId}`;
 }
 
-/** Buka tampilan 月 satu hotel dan parse jumlah kamar per hari. Gagal keras kalau login habis. */
-export async function scrapeMonth(context: BrowserContext, houseId: number, ref: MonthRef): Promise<DayCount[]> {
+export function dayUrl(houseId: number, date: IsoDate): string {
+  return `${BASE_URL}?date=${date}&type=day&house_id=${houseId}`;
+}
+
+async function loadHtml(context: BrowserContext, url: string, readySelector: string): Promise<string> {
   const page = await context.newPage();
   try {
-    await page.goto(monthUrl(houseId, ref), { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });
-    await page.waitForSelector(".day-cell", { timeout: PAGE_TIMEOUT_MS }).catch(() => undefined);
-    return parseMonth(await page.content(), ref);
+    await page.goto(url, { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });
+    await page.waitForSelector(readySelector, { timeout: PAGE_TIMEOUT_MS }).catch(() => undefined);
+    return await page.content();
   } finally {
     await page.close();
   }
+}
+
+/** Buka tampilan 月 satu hotel dan parse jumlah kamar per hari. Gagal keras kalau login habis. */
+export async function scrapeMonth(context: BrowserContext, houseId: number, ref: MonthRef): Promise<DayCount[]> {
+  return parseMonth(await loadHtml(context, monthUrl(houseId, ref), ".day-cell"), ref);
+}
+
+/** Buka tampilan 日 satu hotel dan parse daftar kamar (nomor, tipe, tamu, malam, jam). */
+export async function scrapeDay(context: BrowserContext, houseId: number, date: IsoDate): Promise<RoomDay[]> {
+  return parseDay(await loadHtml(context, dayUrl(houseId, date), ".status-item"));
 }

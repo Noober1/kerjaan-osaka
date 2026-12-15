@@ -8,7 +8,10 @@
 - ✅ Parser tipe kamar: D/S/SF, prefix 高_, mapping nomor kamar ke tipe, error untuk tipe tidak dikenal (+ unit test)
 - ✅ Pemakaian per kamar: handuk (faktor f dari 泊数), pillow, sheet, duvet, bath mat, 抜き上げタオル per lokasi (+ unit test)
 - ✅ Order: agregasi per vendor/lokasi, tiga angka, buffer, pembulatan ke kemasan (+ unit test)
-- ✅ Scraper minpakuIN: jumlah kamar dibersihkan per hari per bulan (packages/scraper, baca saja, lokal, sambung ke Chrome lewat CDP karena sesi = session cookie) + fixture. Belum: daftar harian per kamar, house_id 心斎橋
+- ✅ Scraper minpakuIN: jumlah kamar dibersihkan per hari per bulan (packages/scraper, baca saja, lokal, sambung ke Chrome lewat CDP karena sesi = session cookie) + fixture
+- ✅ Scraper daftar harian per kamar (tampilan 日, kedua hotel: kuromon 3740, shinsaibashi 3485): nomor, tipe mentah, status, 泊数 ke/total, 大人/小人, jam CO/CI. Sweep live Des 2026–Jan 2027: 122 hari, jumlah baris = angka 月
+- [ ] Sambungkan scraper ke linen: tipe situs (ダブル/シングル/ソファベッド) ke D/S/SF di parseRoomType, baris `kamar: null` (booking belum ditetapkan) ke input manual, RoomDay ke SyncRow
+- [ ] Cek 計人数 untuk OUT→空: daftar 日 hanya memuat tamu yang check-out; booking berikutnya ada di halaman detail /cleaner/report/<id> (次チェックイン情報)
 - [ ] Override manual (key lokasi + tanggal + kamar) dan diff terhadap sync
 - ✅ Form order: output siap salin ke sheet Excel, input manual 回収袋 / リネン袋
 

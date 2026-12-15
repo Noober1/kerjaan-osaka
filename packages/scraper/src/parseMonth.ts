@@ -23,7 +23,8 @@ function headerCounts(html: string): Map<string, number> {
   return counts;
 }
 
-function expectedTotal(html: string): number {
+/** Jumlah pekerjaan bersih menurut header status (tampilan 日 maupun 月). */
+export function expectedTotal(html: string): number {
   const counts = headerCounts(html);
   const missing = CLEANING_LABELS.filter((l) => !counts.has(l));
   if (missing.length > 0) {

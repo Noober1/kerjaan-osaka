@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
-import { CDP_PORT, DEFAULT_PROFILE_DIR, connectChrome, scrapeMonth } from "./scrapeMonth";
+import { HOUSES } from "./houses";
+import { CDP_PORT, DEFAULT_PROFILE_DIR, connectChrome, scrapeDay, scrapeMonth } from "./scrapeMonth";
 
 const USAGE = `Pakai:
-  bun run scrape -- --chrome                        buka Chrome (port ${CDP_PORT}); login manual, biarkan tetap terbuka
-  bun run scrape -- --house 3740 --month 2027-01    cetak JSON jumlah kamar per hari`;
+  bun run scrape -- --chrome                              buka Chrome (port ${CDP_PORT}); login manual, biarkan tetap terbuka
+  bun run scrape -- --site kuromon --month 2027-01        jumlah kamar per hari (tampilan 月)
+  bun run scrape -- --site shinsaibashi --date 2026-12-16 daftar kamar hari itu (tampilan 日)
+  (ganti --site dengan --house <house_id> kalau perlu)  site: ${Object.keys(HOUSES).join(", ")}`;
 
 function fail(message: string): never {
   console.error(`${message}\n\n${USAGE}`);
@@ -12,7 +15,13 @@ function fail(message: string): never {
 }
 
 const { values } = parseArgs({
-  options: { house: { type: "string" }, month: { type: "string" }, chrome: { type: "boolean" } },
+  options: {
+    site: { type: "string" },
+    house: { type: "string" },
+    month: { type: "string" },
+    date: { type: "string" },
+    chrome: { type: "boolean" },
+  },
 });
 
 if (values.chrome) {
@@ -26,16 +35,29 @@ if (values.chrome) {
   process.exit(0);
 }
 
-const houseId = Number(values.house);
-const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(values.month ?? "");
-if (!Number.isInteger(houseId) || houseId <= 0) fail("--house harus angka house_id, contoh 3740.");
-if (!match) fail("--month harus format YYYY-MM, contoh 2027-01.");
+function resolveHouse(): number {
+  if (values.site !== undefined) {
+    const id = Object.hasOwn(HOUSES, values.site) ? HOUSES[values.site as keyof typeof HOUSES] : undefined;
+    if (id === undefined) fail(`--site tidak dikenal: "${values.site}".`);
+    return id;
+  }
+  const id = Number(values.house);
+  if (!Number.isInteger(id) || id <= 0) fail("Beri --site <nama> atau --house <house_id>.");
+  return id;
+}
+
+const houseId = resolveHouse();
+const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(values.month ?? "");
+const date = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(values.date ?? "")?.[0];
+if (!month === !date) fail("Beri tepat satu: --month YYYY-MM atau --date YYYY-MM-DD.");
 
 try {
   const { context, disconnect } = await connectChrome();
   try {
-    const rows = await scrapeMonth(context, houseId, { year: Number(match[1]), month: Number(match[2]) });
-    console.log(JSON.stringify(rows, null, 2));
+    const result = date
+      ? await scrapeDay(context, houseId, date)
+      : await scrapeMonth(context, houseId, { year: Number(month![1]), month: Number(month![2]) });
+    console.log(JSON.stringify(result, null, 2));
   } finally {
     await disconnect();
   }
