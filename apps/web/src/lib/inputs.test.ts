@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HIKARI, ICROSS } from "@osaka/linen";
-import { bufferForVendor, isRealIsoDate, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "./inputs";
+import { bufferForVendor, isRealIsoDate, mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "./inputs";
 import { buildOrder, overrideView, planOrder } from "./pipeline";
 
 const form = (o: Record<string, string>) => (k: string) => o[k] ?? "";
@@ -26,16 +26,39 @@ describe("parseOverrideInput", () => {
 });
 
 describe("parseBufferInput", () => {
-  test("empty/0 pct omitted, multiplier default 1", () => {
-    expect(parseBufferInput(form({ site: "kuromon", "pct.bathTowel": "10", "pct.faceTowel": "0" }))).toEqual({
-      site: "kuromon", pct: { bathTowel: 10 }, longWindowMultiplier: 1,
+  test("vendor scope: only its items, empty/0 omitted", () => {
+    expect(parseBufferInput(form({ site: "kuromon", vendor: "ICROSS", "pct.bathTowel": "10", "pct.faceTowel": "0", "pct.sheetSingle": "9" }))).toEqual({
+      site: "kuromon", scope: "ICROSS", pct: { bathTowel: 10 },
     });
+  });
+  test("umum scope: multiplier default 1", () => {
+    expect(parseBufferInput(form({ site: "kuromon", vendor: "umum" }))).toEqual({ site: "kuromon", scope: "umum", pct: {}, longWindowMultiplier: 1 });
   });
   test.each([["pct.bathTowel", "-5"], ["pct.bathTowel", "5000"], ["multiplier", "0.5"], ["multiplier", "99"], ["multiplier", "x"]])(
     "rejects %s=%s", (k, v) => {
-      expect(() => parseBufferInput(form({ site: "kuromon", [k]: v }))).toThrow();
+      const vendor = k === "multiplier" ? "umum" : "ICROSS";
+      expect(() => parseBufferInput(form({ site: "kuromon", vendor, [k]: v }))).toThrow();
     },
   );
+  test("rejects unknown vendor", () => {
+    expect(() => parseBufferInput(form({ site: "kuromon", vendor: "X" }))).toThrow();
+  });
+});
+
+describe("mergeBuffer", () => {
+  const stored = { pct: { bathTowel: 50, faceTowel: 5, sheetSingle: 10 }, longWindowMultiplier: 2 };
+  test("saving ICROSS keeps Hikari and multiplier; cleared item is dropped", () => {
+    expect(mergeBuffer(stored, { site: "kuromon", scope: "ICROSS", pct: { bathTowel: 20 } })).toEqual({
+      pct: { bathTowel: 20, sheetSingle: 10 }, longWindowMultiplier: 2,
+    });
+  });
+  test("saving Hikari keeps ICROSS", () => {
+    expect(mergeBuffer(stored, { site: "kuromon", scope: "Hikari", pct: { pillowCase: 7 } }).pct).toEqual({ bathTowel: 50, faceTowel: 5, pillowCase: 7 });
+  });
+  test("umum changes only multiplier; no stored row defaults", () => {
+    expect(mergeBuffer(stored, { site: "kuromon", scope: "umum", pct: {}, longWindowMultiplier: 3 })).toEqual({ ...stored, longWindowMultiplier: 3 });
+    expect(mergeBuffer(undefined, { site: "kuromon", scope: "Hikari", pct: { pillowCase: 7 } })).toEqual({ pct: { pillowCase: 7 }, longWindowMultiplier: 1 });
+  });
 });
 
 describe("buffer in order", () => {
