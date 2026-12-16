@@ -1,0 +1,98 @@
+import { ORDER_ITEMS, addDays, roomTypeOf, type IsoDate, type OrderItem, type RoomValues, type Site } from "@osaka/linen";
+
+export const MAX_BUFFER_PCT = 1000;
+export const MAX_MULTIPLIER = 10;
+
+type Get = (key: string) => string;
+
+const isSite = (s: string): s is Site => s === "kuromon" || s === "shinsaibashi";
+
+export const ALL_ITEMS: readonly OrderItem[] = Object.values(ORDER_ITEMS).flatMap((specs) => specs.map((s) => s.item));
+
+function optNumber(raw: string, label: string, min: number, max: number, integer: boolean): number | undefined {
+  if (raw.trim() === "") return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < min || n > max || (integer && !Number.isInteger(n))) {
+    throw new Error(`${label} tidak valid: ${raw}`);
+  }
+  return n;
+}
+
+export interface OverrideInput {
+  site: Site;
+  date: IsoDate;
+  room: string;
+  guests?: number;
+  nights?: number;
+  /** Only ever false: "not cleaned". Unchecked = follow sync. */
+  cleaned?: false;
+}
+
+/** Validate a manual override form. Throws a user-facing Error. */
+export function parseOverrideInput(get: Get): OverrideInput {
+  const site = get("site");
+  if (!isSite(site)) throw new Error(`Lokasi tidak dikenal: ${site}`);
+  const date = get("date");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Tanggal tidak valid.");
+  addDays(date, 0);
+  const room = get("room").trim();
+  roomTypeOf(site, room); // unknown room -> throws
+  const out: OverrideInput = { site, date, room };
+  const guests = optNumber(get("guests"), "計人数", 0, 99, true);
+  const nights = optNumber(get("nights"), "泊数", 1, 99, true);
+  if (guests !== undefined) out.guests = guests;
+  if (nights !== undefined) out.nights = nights;
+  if (get("cleanedOff") === "on") out.cleaned = false;
+  if (out.guests === undefined && out.nights === undefined && out.cleaned === undefined) {
+    throw new Error("Isi minimal satu: 計人数, 泊数, atau batal bersihkan.");
+  }
+  return out;
+}
+
+export interface BufferInput {
+  site: Site;
+  pct: Partial<Record<OrderItem, number>>;
+  longWindowMultiplier: number;
+}
+
+/** Validate a buffer form (fields `pct.<item>`, `multiplier`). Empty pct = 0 = omitted. */
+export function parseBufferInput(get: Get): BufferInput {
+  const site = get("site");
+  if (!isSite(site)) throw new Error(`Lokasi tidak dikenal: ${site}`);
+  const pct: Partial<Record<OrderItem, number>> = {};
+  for (const item of ALL_ITEMS) {
+    const n = optNumber(get(`pct.${item}`), `Buffer ${item}`, 0, MAX_BUFFER_PCT, false);
+    if (n) pct[item] = n;
+  }
+  const longWindowMultiplier = optNumber(get("multiplier"), "Pengali", 1, MAX_MULTIPLIER, false) ?? 1;
+  return { site, pct, longWindowMultiplier };
+}
+
+/** Keep only the items this vendor orders (buffer rows hold every vendor's items; vendorOrder rejects foreign keys). */
+export function bufferForVendor(
+  vendor: string,
+  pct: Readonly<Record<string, number>> | undefined,
+): Partial<Record<OrderItem, number>> {
+  const mine = new Set<string>(ORDER_ITEMS[vendor].map((s) => s.item));
+  return Object.fromEntries(Object.entries(pct ?? {}).filter(([k]) => mine.has(k)));
+}
+
+export type { RoomValues };
+
+/** Row id from a delete form. Missing/garbage must fail loudly, not silently delete nothing. */
+export function parseRowId(raw: string): number {
+  const n = Number(raw);
+  if (raw.trim() === "" || !Number.isInteger(n) || n < 1) throw new Error("id tidak valid.");
+  return n;
+}
+
+/** Active tab from the page URL the action was submitted from (SiteTabs keeps ?tab= in the address bar). */
+export function tabFromReferer(referer: string | null, allowed: readonly string[]): string | undefined {
+  if (!referer) return undefined;
+  try {
+    const tab = new URL(referer).searchParams.get("tab");
+    return tab && allowed.includes(tab) ? tab : undefined;
+  } catch {
+    return undefined;
+  }
+}

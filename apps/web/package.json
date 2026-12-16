@@ -6,16 +6,26 @@
     "dev": "bun --bun next dev",
     "build": "bun --bun next build",
     "start": "bun --bun next start",
+    "package": "bun scripts/package.ts",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
     "@osaka/linen": "workspace:*",
     "@osaka/scraper": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
+    "lucide-react": "^1.93.0",
     "next": "^16.5.2",
+    "postcss": "^8.5.35",
+    "radix-ui": "^1.8.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

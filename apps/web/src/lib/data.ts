@@ -26,6 +26,8 @@ export async function loadData(dates: readonly IsoDate[]) {
         original: o.original ?? null,
       }),
     ),
+    // Override has no id field (applyOverrides rejects unknown keys), so ids travel separately
+    overrideIds: Object.fromEntries(ovs.map((o) => [`${o.site}|${o.date}|${o.room}`, o.id])),
     manual: manual as (ManualEntry & { id: number })[],
     holidays,
     buffers,

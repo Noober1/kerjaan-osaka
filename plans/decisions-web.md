@@ -22,3 +22,20 @@
 - Migrasi dibuat `drizzle-kit generate`, dijalankan otomatis saat `db()` pertama (folder `drizzle/`, bisa diubah lewat `MIGRATIONS_DIR`).
 - Next harus jalan di runtime Bun (`bun --bun next ...`) karena `bun:sqlite`. Catatan Vercel di atas tidak berlaku lagi.
 - Binary tunggal belum dikerjakan: `bun build --compile` + Next tidak resmi; opsi: `output: "standalone"` dijalankan Bun.
+
+## Override manual + buffer UI (16 Des 2026, diputuskan tanpa user)
+- Override: satu form per lokasi (site+tanggal+kamar; 計人数, 泊数, centang "batal bersihkan"). Simpan = upsert; "ubah" hanya mengisi form (`?editO=`). Kosong = pakai nilai sync. cleaned hanya bisa false (tidak ada "paksa dibersihkan").
+- `original` diambil dari snapshot sync terbaru site+tanggal lewat `createOverride` (kamar tidak ada di sync = null). Setiap simpan ulang, `original` di-snapshot ulang (sama dengan konfirmasi ulang terhadap sync sekarang). Daftar override tampil nilai sync -> nilai override, dan peringatan "sync berubah sejak dikoreksi" (stale).
+- Validasi di `lib/inputs.ts` (dipanggil server action): lokasi, tanggal, kamar via tabel kamar; 計人数 0-99 bulat, 泊数 1-99 bulat; buffer 0-1000 %; pengali 1-10.
+- Bug ditemukan: baris `buffer_settings` berisi item kedua vendor, tapi `vendorOrder` menolak item vendor lain. `buildOrder` sekarang menyaring buffer per vendor (`bufferForVendor`). Buffer sebelumnya sudah diteruskan ke perhitungan order (pct + pengali), jadi tidak ada perubahan lain.
+- Buffer: form `<details>` per lokasi; kosong/0 = tidak disimpan. Pengali hanya berlaku jendela stok >= LONG_WINDOW_DAYS (3).
+- Tidak ada perubahan skema; tidak perlu migrasi baru.
+
+## UI: Tailwind v4 + shadcn/ui (2026-12-16)
+- Tailwind v4 via `@tailwindcss/postcss` (postcss.config.mjs), theme CSS variables in `src/app/globals.css`; `components.json` + `@/*` path alias in tsconfig. `shadcn add` generated `src/components/ui/*` (button, input, label, card, table, badge, alert, separator, textarea); its `cn` import was replaced with `src/lib/utils.ts` (clsx + tailwind-merge). Select/checkbox/collapsible dropped: native `<select>`, `<input type=checkbox>`, `<details>` keep `form=`/`name` semantics intact.
+- Per-site Cards stacked (not tabs): tabs would unmount inputs of the GET form and lose stock values. Vendor tables single column; on phone the sync-need/pesan-need/total columns are hidden (sm:) leaving Item, Stok kamu (placeholder `kosong = N`), PESAN.
+- Form wiring unchanged: one GET form, `form=` targets, `DeleteForm` per row, all field names. Only new client component: `CopyButton` (navigator.clipboard).
+- `bun run package` unchanged and works (standalone serves CSS, Basic auth 401/200 verified).
+- Site Cards moved into shadcn Tabs (src/components/site-tabs.tsx, forceMount + data-[state=inactive]:hidden so the GET form still submits both sites' stock inputs). Active tab: ?tab= (hidden input in GET form) + sessionStorage for action redirects, default kuromon. Order tables first; manual input, overrides, buffer are collapsed <details> (manual/override auto-open when unassigned exists / editing).
+- Sync progress: `SyncButton` (client, useFormStatus) disables while pending (no double submit), shows elapsed seconds and k/N bar. Progress = `GET /api/sync-progress` (read-only, behind the proxy): no `after` returns max snapshot id as baseline, `?after=<id>` counts newer rows (id baseline avoids browser/server clock skew). Final state still via ?ok/?error alert.
+- Tab kept across redirects without touching forms: `back()` in actions.ts reads `?tab=` from the Referer (`tabFromReferer`, unit tested); SiteTabs mirrors the active tab (also restored from sessionStorage) into the address bar. `back()` is now async, call sites `return back(...)`.

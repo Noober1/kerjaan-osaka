@@ -1,0 +1,93 @@
+import { describe, expect, test } from "bun:test";
+import { HIKARI, ICROSS } from "@osaka/linen";
+import { bufferForVendor, parseBufferInput, parseOverrideInput, parseRowId, tabFromReferer } from "./inputs";
+import { buildOrder, overrideView, planOrder } from "./pipeline";
+
+const form = (o: Record<string, string>) => (k: string) => o[k] ?? "";
+const base = { site: "shinsaibashi" as const, date: "2026-12-25", room: "801" };
+
+describe("parseOverrideInput", () => {
+  test("valid values and cleaned-off", () => {
+    expect(parseOverrideInput(form({ ...base, guests: "3", nights: "2", cleanedOff: "on" }))).toEqual({
+      ...base, guests: 3, nights: 2, cleaned: false,
+    });
+    expect(parseOverrideInput(form({ ...base, guests: "0" }))).toEqual({ ...base, guests: 0 });
+  });
+  test.each([
+    [{ site: "x" }], [{ date: "2026-13-40" }], [{ date: "25/12" }], [{ room: "899" }],
+    [{ guests: "-1" }], [{ guests: "1.5" }], [{ nights: "0" }], [{ guests: "abc" }], [{}],
+  ])("rejects %j", (bad) => {
+    const f = { ...base, guests: "2", ...bad } as Record<string, string>;
+    if (Object.keys(bad).length === 0) {
+      delete f.guests; // nothing overridden
+    }
+    expect(() => parseOverrideInput(form(f))).toThrow();
+  });
+});
+
+describe("parseBufferInput", () => {
+  test("empty/0 pct omitted, multiplier default 1", () => {
+    expect(parseBufferInput(form({ site: "kuromon", "pct.bathTowel": "10", "pct.faceTowel": "0" }))).toEqual({
+      site: "kuromon", pct: { bathTowel: 10 }, longWindowMultiplier: 1,
+    });
+  });
+  test.each([["pct.bathTowel", "-5"], ["pct.bathTowel", "5000"], ["multiplier", "0.5"], ["multiplier", "99"], ["multiplier", "x"]])(
+    "rejects %s=%s", (k, v) => {
+      expect(() => parseBufferInput(form({ site: "kuromon", [k]: v }))).toThrow();
+    },
+  );
+});
+
+describe("buffer in order", () => {
+  const w = planOrder("2026-12-18").windows[ICROSS.name];
+  const days = [...w.stockDays, ...w.orderDays];
+  const byDate = Object.fromEntries(days.map((d) => [d, [{ site: "shinsaibashi" as const, date: d, room: "801", guests: 2, nights: 1 }]]));
+  // buffer row holds both vendors' items, as saved by the form
+  const mixed = { bathTowel: 50, sheetSingle: 10 };
+
+  test("foreign vendor items are filtered instead of throwing", () => {
+    expect(bufferForVendor(ICROSS.name, mixed)).toEqual({ bathTowel: 50 });
+    expect(bufferForVendor(HIKARI.name, mixed)).toEqual({ sheetSingle: 10 });
+  });
+  test("pct raises order vs no buffer", () => {
+    const run = (bufferPct?: typeof mixed) => {
+      const r = buildOrder({ site: "shinsaibashi", vendor: ICROSS, window: w, byDate, bufferPct, stock: { bathTowel: 0 } });
+      if (!r.ok) throw new Error("expected ok");
+      return r.lines[0].order;
+    };
+    expect(run(mixed)).toBeGreaterThan(run());
+  });
+});
+
+describe("overrideView", () => {
+  test("shows diff vs sync, stale when sync moved on", () => {
+    const sync = { "2026-12-25": [{ site: "shinsaibashi" as const, date: "2026-12-25", room: "801", guests: 4, nights: 1 }] };
+    const ov = [
+      { site: "shinsaibashi" as const, date: "2026-12-25", room: "801", guests: 2, original: { guests: 3, nights: 1 } },
+    ];
+    const [r] = overrideView("shinsaibashi", sync, ov);
+    expect(r.guests).toBe(2);
+    expect(r.sync).toEqual({ guests: 4, nights: 1 });
+    expect(r.changed).toEqual(["guests"]);
+    expect(r.stale).toBe(true);
+    expect(overrideView("kuromon", sync, ov)).toEqual([]);
+  });
+});
+
+describe("parseRowId", () => {
+  test("accepts positive integers", () => expect(parseRowId("7")).toBe(7));
+  test.each(["", "  ", "0", "-1", "1.5", "abc"])("rejects %p (missing id from delete form must not be silent)", (v) => {
+    expect(() => parseRowId(v)).toThrow(/id tidak valid/);
+  });
+});
+
+describe("tabFromReferer", () => {
+  const sites = ["kuromon", "shinsaibashi"];
+  test("reads a known tab", () => expect(tabFromReferer("http://x/?orderDate=2026-12-16&tab=shinsaibashi", sites)).toBe("shinsaibashi"));
+  test("ignores unknown, missing or invalid", () => {
+    expect(tabFromReferer("http://x/?tab=evil", sites)).toBeUndefined();
+    expect(tabFromReferer("http://x/", sites)).toBeUndefined();
+    expect(tabFromReferer(null, sites)).toBeUndefined();
+    expect(tabFromReferer("not a url", sites)).toBeUndefined();
+  });
+});

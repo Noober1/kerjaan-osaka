@@ -14,6 +14,7 @@ import {
   type FormRow,
   type IsoDate,
   type NeedWindow,
+  type EffectiveRow,
   type OrderItem,
   type OrderLine,
   type Override,
@@ -23,6 +24,8 @@ import {
   type SyncRow,
   type VendorSchedule,
 } from "@osaka/linen";
+
+import { bufferForVendor } from "./inputs";
 
 export const SITES: readonly Site[] = ["kuromon", "shinsaibashi"];
 export const VENDORS: readonly VendorSchedule[] = [ICROSS, HIKARI];
@@ -160,9 +163,23 @@ export function buildOrder(i: OrderInputs): OrderResult {
     window: i.window,
     usage,
     stock: i.stock,
-    bufferPct: i.bufferPct,
+    bufferPct: bufferForVendor(i.vendor.name, i.bufferPct),
     longWindowMultiplier: i.longWindowMultiplier,
   });
   const form = orderForm(i.vendor.name, lines, i.bags ?? 0);
   return { ok: true, lines, form, tsv: formTsv(form), usedCapacity };
+}
+
+/** Effective rows that carry an override (diff vs sync, stale flag), per date, for one site. */
+export function overrideView(
+  site: Site,
+  byDate: Readonly<Record<IsoDate, readonly SyncRow[]>>,
+  overrides: readonly Override[],
+): EffectiveRow[] {
+  const dates = new Set(overrides.filter((o) => o.site === site).map((o) => o.date));
+  return [...dates]
+    .sort()
+    .flatMap((d) =>
+      applyOverrides(byDate[d] ?? [], overrides.filter((o) => o.site === site && o.date === d)).filter((r) => r.override),
+    );
 }

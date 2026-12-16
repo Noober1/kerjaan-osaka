@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { chromium, type BrowserContext } from "playwright-core";
 import type { IsoDate } from "@osaka/linen";
+import { loginIfNeeded, launchHeadless } from "./login";
 import { parseDay, type RoomDay } from "./parseDay";
 import { parseMonth, type DayCount, type MonthRef } from "./parseMonth";
 
@@ -16,6 +17,7 @@ export const CDP_PORT = Number(process.env.MINPAKU_CDP_PORT ?? 9222);
 // Sesi minpakuIN = session cookie: hilang kalau Chrome ditutup. Jadi scraper menyambung ke Chrome
 // yang dibiarkan terbuka (bun run scrape -- --chrome), bukan meluncurkan Chrome sendiri.
 export async function connectChrome(port = CDP_PORT): Promise<{ context: BrowserContext; disconnect: () => Promise<void> }> {
+  if (process.env.MINPAKU_HEADLESS === "1") return launchHeadless();
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => {
     throw new Error(`Chrome belum jalan di port ${port}. Jalankan: bun run scrape -- --chrome (lalu login).`);
   });
@@ -41,6 +43,10 @@ export async function loadHtml(context: BrowserContext, url: string, readySelect
   const page = await context.newPage();
   try {
     await page.goto(url, { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });
+    if (await page.locator('input[type="password"]').count()) {
+      await loginIfNeeded(page);
+      await page.goto(url, { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });
+    }
     await page.waitForSelector(readySelector, { timeout: PAGE_TIMEOUT_MS }).catch(() => undefined);
     return await page.content();
   } finally {
