@@ -4,3 +4,4 @@ dist/
 data/
 .env*.local
 apps/web/AGENTS.md
+.claude/
