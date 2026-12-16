@@ -26,6 +26,13 @@ describe("dailyReport", () => {
     expect(formatDaily(r)).toContain("tidak ada data");
     expect(dailyReport("kuromon", "2026-12-15", [], "2026-12-16").state).toBe("past");
   });
+  test("kamar duplikat: baris pertama menang", () => {
+    const r = dailyReport("kuromon", "2026-12-15", [row("502", "A", "清掃済"), row("502", "B")], "2026-12-16");
+    expect(r).toMatchObject({ rooms: 1, done: 1, byType: { A: 1 }, duplicates: ["502"] });
+  });
+  test("tipe null dihitung (unassigned)", () => {
+    expect(dailyReport("kuromon", "2026-12-15", [row("501", null)], "2026-12-16").byType).toEqual({ "(unassigned)": 1 });
+  });
   test("format memuat catatan dan sumber", () => {
     const t = formatDaily(dailyReport("kuromon", "2026-12-15", rows, "2026-12-16", { version: "ver12-13", syncedAt: "16:15" }));
     expect(t).toContain("catatan: duplikat\t502");
@@ -38,6 +45,20 @@ describe("monthlyReport", () => {
   test("monthDays", () => {
     expect(monthDays(2026, 2).length).toBe(28);
     expect(monthDays(2026, 12).at(-1)).toBe("2026-12-31");
+  });
+  test("monthDays: Februari kabisat, bulan tidak valid ditolak", () => {
+    expect(monthDays(2028, 2).length).toBe(29);
+    expect(monthDays(2028, 12)).toHaveLength(31);
+    for (const m of [0, 13, 1.5]) expect(() => monthDays(2026, m)).toThrow();
+  });
+  test("hitungan di luar bulan diabaikan", () => {
+    const r = monthlyReport("kuromon", 2026, 12, [{ tanggal: "2026-11-30", jumlahKamar: 50 }, { tanggal: "2027-01-01", jumlahKamar: 50 }, { tanggal: "2026-12-01", jumlahKamar: 2 }]);
+    expect(r).toMatchObject({ totalRooms: 2, daysWithData: 1 });
+  });
+  test("order bulan/lokasi lain dikecualikan", () => {
+    const o = (site: "kuromon" | "shinsaibashi", orderDate: string): OrderRecord => ({ site, vendor: "V", orderDate, deliveryDate: orderDate, items: { x: 1 } });
+    const r = monthlyReport("kuromon", 2026, 12, [], [o("shinsaibashi", "2026-12-02"), o("kuromon", "2027-12-02"), o("kuromon", "2026-12-02")]);
+    expect(r.orders).toHaveLength(1);
   });
   const counts = [
     { tanggal: "2026-12-01", jumlahKamar: 4 },

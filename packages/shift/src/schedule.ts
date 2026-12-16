@@ -57,6 +57,8 @@ export function planShifts(
   settings: StaffingSettings,
   overrides: readonly ShiftOverride[] = [],
 ): DayPlan[] {
+  const names = new Set(staff.map((s) => s.name));
+  if (names.size !== staff.length) throw new Error("Nama staf harus unik");
   const count = new Map<string, number>(staff.map((s) => [s.name, 0]));
   const dates = [...new Set(loads.map((l) => l.date))].sort();
   const plans: DayPlan[] = [];
@@ -97,18 +99,26 @@ export interface PlanChange {
 
 /** Selisih dua draf (mis. sebelum/sesudah sync ulang): hanya tanggal+lokasi yang berubah. */
 export function diffPlans(prev: readonly DayPlan[], next: readonly DayPlan[]): PlanChange[] {
-  const key = (p: DayPlan) => `${p.date}|${p.site}`;
   const pick = (p: DayPlan | undefined) => (p ? { rooms: p.rooms, required: p.required, assigned: p.assigned } : null);
-  const a = new Map(prev.map((p) => [key(p), p]));
-  const b = new Map(next.map((p) => [key(p), p]));
-  const out: PlanChange[] = [];
-  for (const k of [...new Set([...a.keys(), ...b.keys()])].sort()) {
-    const x = pick(a.get(k));
-    const y = pick(b.get(k));
-    if (JSON.stringify(x) !== JSON.stringify(y)) {
-      const [date, site] = k.split("|") as [IsoDate, Site];
-      out.push({ date, site, before: x, after: y });
+  const same = (x: ReturnType<typeof pick>, y: ReturnType<typeof pick>) =>
+    x === null || y === null
+      ? x === y
+      : x.rooms === y.rooms && x.required === y.required && x.assigned.length === y.assigned.length && x.assigned.every((n, i) => n === y.assigned[i]);
+  const entries = new Map<string, { date: IsoDate; site: Site; a?: DayPlan; b?: DayPlan }>();
+  for (const [side, plans] of [["a", prev], ["b", next]] as const) {
+    for (const p of plans) {
+      const k = `${p.date}|${p.site}`;
+      const e = entries.get(k) ?? { date: p.date, site: p.site };
+      e[side] = p;
+      entries.set(k, e);
     }
+  }
+  const out: PlanChange[] = [];
+  for (const k of [...entries.keys()].sort()) {
+    const e = entries.get(k)!;
+    const before = pick(e.a);
+    const after = pick(e.b);
+    if (!same(before, after)) out.push({ date: e.date, site: e.site, before, after });
   }
   return out;
 }

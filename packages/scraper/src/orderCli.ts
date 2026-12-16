@@ -1,13 +1,22 @@
 import { parseArgs } from "node:util";
 import { ICROSS, HIKARI, needWindow, roomTypeOf, roomUsage, vendorOrder, type IsoDate, type RoomUsage, type Site } from "@osaka/linen";
-import { connectChrome, scrapeSyncDay } from "./index";
+import { connectChrome, scrapeSyncDay, HOUSES } from "./index";
 
 const { values } = parseArgs({
   options: { site: { type: "string" }, vendor: { type: "string", default: "icross" }, "order-date": { type: "string" }, delivery: { type: "string" }, "next-delivery": { type: "string" } },
 });
 const site = values.site as Site;
 const orderDate = values["order-date"] as IsoDate;
-const vendor = values.vendor === "hikari" ? HIKARI : ICROSS;
+const VENDORS = { icross: ICROSS, hikari: HIKARI } as const;
+if (!Object.hasOwn(VENDORS, values.vendor ?? "")) {
+  console.error(`--vendor tidak dikenal: "${values.vendor}". Pilih: ${Object.keys(VENDORS).join(", ")}`);
+  process.exit(1);
+}
+const vendor = VENDORS[values.vendor as keyof typeof VENDORS];
+if (site && !Object.hasOwn(HOUSES, site)) {
+  console.error(`--site tidak dikenal: "${site}". Pilih: ${Object.keys(HOUSES).join(", ")}`);
+  process.exit(1);
+}
 if (!site || !orderDate) {
   console.error("Pakai: bun run order --site kuromon --order-date 2026-12-16 [--vendor icross|hikari] [--delivery YYYY-MM-DD] [--next-delivery YYYY-MM-DD]");
   process.exit(1);

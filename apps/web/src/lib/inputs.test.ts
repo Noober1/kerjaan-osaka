@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HIKARI, ICROSS } from "@osaka/linen";
-import { bufferForVendor, parseBufferInput, parseOverrideInput, parseRowId, tabFromReferer } from "./inputs";
+import { bufferForVendor, isRealIsoDate, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "./inputs";
 import { buildOrder, overrideView, planOrder } from "./pipeline";
 
 const form = (o: Record<string, string>) => (k: string) => o[k] ?? "";
@@ -76,7 +76,7 @@ describe("overrideView", () => {
 
 describe("parseRowId", () => {
   test("accepts positive integers", () => expect(parseRowId("7")).toBe(7));
-  test.each(["", "  ", "0", "-1", "1.5", "abc"])("rejects %p (missing id from delete form must not be silent)", (v) => {
+  test.each(["", "  ", "0", "-1", "1.5", "abc", "1e2x", "NaN", "Infinity"])("rejects %p (missing id from delete form must not be silent)", (v) => {
     expect(() => parseRowId(v)).toThrow(/id tidak valid/);
   });
 });
@@ -89,5 +89,39 @@ describe("tabFromReferer", () => {
     expect(tabFromReferer("http://x/", sites)).toBeUndefined();
     expect(tabFromReferer(null, sites)).toBeUndefined();
     expect(tabFromReferer("not a url", sites)).toBeUndefined();
+  });
+});
+
+describe("isRealIsoDate / parseSiteDate / parseHolidayInput", () => {
+  test.each(["2026-12-25", "2028-02-29"])("accepts %s", (d) => expect(isRealIsoDate(d)).toBe(true));
+  test.each(["2026-02-30", "2027-02-29", "2026-13-01", "2026-00-10", "2026-12-32", "26-12-25", "", "2026-1-5"])("rejects %p", (d) =>
+    expect(isRealIsoDate(d)).toBe(false));
+  test("site+date", () => {
+    expect(parseSiteDate("kuromon", "2026-12-25")).toEqual({ site: "kuromon", date: "2026-12-25" });
+    expect(() => parseSiteDate("osaka", "2026-12-25")).toThrow(/Lokasi/);
+    expect(() => parseSiteDate("kuromon", "2026-02-30")).toThrow(/Tanggal/);
+  });
+  test("holiday vendor must be known", () => {
+    expect(parseHolidayInput("V", "2026-12-25", ["V"])).toEqual({ vendor: "V", date: "2026-12-25" });
+    expect(() => parseHolidayInput("X", "2026-12-25", ["V"])).toThrow(/Vendor/);
+    expect(() => parseHolidayInput("V", "nope", ["V"])).toThrow(/Tanggal/);
+  });
+});
+
+describe("overrideView edge cases", () => {
+  const row = (date: string, room: string, guests: number) => ({ site: "shinsaibashi" as const, date, room, guests, nights: 1 });
+  test("override on a date with no sync rows: listed, no sync diff", () => {
+    const [r] = overrideView("shinsaibashi", {}, [{ ...row("2026-12-30", "801", 2), original: null }]);
+    expect(r.room).toBe("801");
+    expect(r.sync).toBeNull();
+  });
+  test("sorted by date, filtered by site", () => {
+    const ov = [
+      { ...row("2026-12-26", "801", 1), original: null },
+      { ...row("2026-12-24", "801", 1), original: null },
+      { site: "kuromon" as const, date: "2026-12-25", room: "503", guests: 1, nights: 1, original: null },
+    ];
+    expect(overrideView("shinsaibashi", {}, ov).map((r) => r.date)).toEqual(["2026-12-24", "2026-12-26"]);
+    expect(overrideView("kuromon", {}, ov)).toHaveLength(1);
   });
 });

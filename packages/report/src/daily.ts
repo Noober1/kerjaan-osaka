@@ -11,6 +11,12 @@ export interface DataSource {
   version?: string;
 }
 
+/** Baris "sumber" untuk laporan teks; null kalau tidak ada jejak. */
+export function sourceLine(source: DataSource): string | null {
+  if (!source.syncedAt && !source.version) return null;
+  return `sumber\t${source.version ?? ""} ${source.syncedAt ?? ""}`.trimEnd();
+}
+
 export interface DailyReport {
   site: Site;
   date: IsoDate;
@@ -77,6 +83,7 @@ export function formatDaily(r: DailyReport): string {
   ];
   if (r.unassigned) lines.push(`catatan: tanpa nomor kamar\t${r.unassigned}`);
   if (r.duplicates.length) lines.push(`catatan: duplikat\t${r.duplicates.join(",")}`);
-  if (r.source.syncedAt || r.source.version) lines.push(`sumber\t${r.source.version ?? ""} ${r.source.syncedAt ?? ""}`.trimEnd());
+  const src = sourceLine(r.source);
+  if (src) lines.push(src);
   return lines.join("\n");
 }

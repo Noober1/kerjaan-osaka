@@ -45,7 +45,7 @@ writeFileSync(
     "@echo off",
     "cd /d %~dp0",
     "if not defined PORT set PORT=3000",
-    "if not defined HOSTNAME set HOSTNAME=0.0.0.0",
+    "if not defined HOSTNAME set HOSTNAME=127.0.0.1",
     "if not defined DB_FILE set DB_FILE=%~dp0data\\osaka.db",
     "if not defined MIGRATIONS_DIR set MIGRATIONS_DIR=%~dp0apps\\web\\drizzle",
     "if exist .env.local for /f \"usebackq tokens=1* delims==\" %%a in (\".env.local\") do set \"%%a=%%b\"",

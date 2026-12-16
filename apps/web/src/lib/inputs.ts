@@ -5,7 +5,17 @@ export const MAX_MULTIPLIER = 10;
 
 type Get = (key: string) => string;
 
-const isSite = (s: string): s is Site => s === "kuromon" || s === "shinsaibashi";
+export const isSite = (s: string): s is Site => s === "kuromon" || s === "shinsaibashi";
+
+/** YYYY-MM-DD that exists on the calendar (rejects 2026-02-30, which Date would roll over). */
+export function isRealIsoDate(s: string): s is IsoDate {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  try {
+    return addDays(s, 0) === s;
+  } catch {
+    return false; // Invalid Date (month 13 etc.)
+  }
+}
 
 export const ALL_ITEMS: readonly OrderItem[] = Object.values(ORDER_ITEMS).flatMap((specs) => specs.map((s) => s.item));
 
@@ -33,8 +43,7 @@ export function parseOverrideInput(get: Get): OverrideInput {
   const site = get("site");
   if (!isSite(site)) throw new Error(`Lokasi tidak dikenal: ${site}`);
   const date = get("date");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Tanggal tidak valid.");
-  addDays(date, 0);
+  if (!isRealIsoDate(date)) throw new Error("Tanggal tidak valid.");
   const room = get("room").trim();
   roomTypeOf(site, room); // unknown room -> throws
   const out: OverrideInput = { site, date, room };
@@ -95,4 +104,17 @@ export function tabFromReferer(referer: string | null, allowed: readonly string[
   } catch {
     return undefined;
   }
+}
+
+/** Validate site+date for the manual-entry / holiday forms. Throws a user-facing Error. */
+export function parseSiteDate(site: string, date: string): { site: Site; date: IsoDate } {
+  if (!isSite(site)) throw new Error(`Lokasi tidak dikenal: ${site}`);
+  if (!isRealIsoDate(date)) throw new Error("Tanggal tidak valid.");
+  return { site, date };
+}
+
+export function parseHolidayInput(vendor: string, date: string, vendors: readonly string[]): { vendor: string; date: IsoDate } {
+  if (!vendors.includes(vendor)) throw new Error(`Vendor tidak dikenal: ${vendor}`);
+  if (!isRealIsoDate(date)) throw new Error("Tanggal libur tidak valid.");
+  return { vendor, date };
 }

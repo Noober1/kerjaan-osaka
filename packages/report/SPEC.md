@@ -39,7 +39,7 @@ Package ini menghasilkan ringkasan laporan operasional dari data yang sudah ada 
 - Apakah laporan memerlukan data keuangan (biaya linen per order, harga vendor)? Harga tidak ada di repo.
 - Apakah perlu pembanding antar bulan atau hanya ringkasan satu periode?
 - Apakah kinerja staf (kamar per orang) masuk laporan? Itu bergantung pada package shift dan data penugasan yang belum ada.
-- Seberapa lama riwayat order disimpan, dan di mana (database Neon di apps/web belum disiapkan)?
+- Seberapa lama riwayat order disimpan, dan di mana (SQLite lokal `data/osaka.db` di apps/web)?
 
 ## Keputusan implementasi
 

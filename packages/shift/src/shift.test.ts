@@ -97,3 +97,56 @@ describe("diffPlans & formatSchedule", () => {
     expect(formatSchedule(before, [a, b])).toBe("tanggal\tA\tB\n2026-12-20\tkuromon\t\n2026-12-21\tkuromon\t");
   });
 });
+
+describe("edge cases", () => {
+  const day = "2026-12-20"; // Minggu
+  const one = (site: "kuromon" | "shinsaibashi", rooms: number) => loadsFromCounts(site, [{ tanggal: day, jumlahKamar: rooms }]);
+
+  test("weekday 0 = Minggu", () => {
+    expect(isAvailable({ ...a, weekdays: [0] }, "kuromon", day)).toBe(true);
+    expect(isAvailable({ ...a, weekdays: [1, 2, 3, 4, 5, 6] }, "kuromon", day)).toBe(false);
+  });
+
+  test("beberapa override tanggal+lokasi sama dijumlah", () => {
+    const [p] = planShifts(one("kuromon", 5), [a], S, [
+      { date: day, site: "kuromon", delta: 1 },
+      { date: day, site: "kuromon", delta: 2 },
+      { date: day, site: "shinsaibashi", delta: 9 },
+    ]);
+    expect(p).toMatchObject({ suggested: 1, override: 3, required: 4 });
+  });
+
+  test("override negatif besar: required minimal 0", () => {
+    const [p] = planShifts(one("kuromon", 5), [a], S, [{ date: day, site: "kuromon", delta: -10 }]);
+    expect(p).toMatchObject({ override: -10, required: 0, assigned: [] });
+  });
+
+  test("non-multiSite yang sudah bertugas tidak dipakai lokasi berikutnya", () => {
+    const staff: Staff[] = ["A", "B", "C"].map((name) => ({ name, sites: ["kuromon", "shinsaibashi"] }));
+    const p = planShifts([...one("shinsaibashi", 10), ...one("kuromon", 10)], staff, S);
+    expect(p[0]!.assigned).toEqual(["A", "B"]);
+    expect(p[1]!.assigned).toEqual(["C"]);
+    expect(p[1]!.gap).toBe(-1);
+  });
+
+  test("seri dipecah menurut urutan input", () => {
+    const staff: Staff[] = [{ name: "Z", sites: ["kuromon"] }, { name: "A", sites: ["kuromon"] }];
+    expect(planShifts(one("kuromon", 3), staff, S)[0]!.assigned).toEqual(["Z"]);
+  });
+
+  test("nama staf duplikat ditolak", () => {
+    expect(() => planShifts(one("kuromon", 3), [a, { ...a }], S)).toThrow();
+  });
+
+  test("diffPlans: hanya ditambah / hanya dihapus", () => {
+    const p = planShifts(one("kuromon", 3), [a], S);
+    expect(diffPlans([], p)).toMatchObject([{ date: day, site: "kuromon", before: null }]);
+    expect(diffPlans(p, [])).toMatchObject([{ date: day, site: "kuromon", after: null }]);
+  });
+
+  test("formatSchedule multiSite: lokasi digabung dengan +", () => {
+    const m = { ...a, multiSite: true };
+    const p = planShifts([...one("shinsaibashi", 3), ...one("kuromon", 3)], [m], S);
+    expect(formatSchedule(p, [m])).toBe(`tanggal\tA\n${day}\tshinsaibashi+kuromon`);
+  });
+});
