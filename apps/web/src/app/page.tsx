@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Trash2, XCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { SyncButton } from "@/components/sync-button";
 import { SiteTabs } from "@/components/site-tabs";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { CopyButton } from "@/components/copy-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -28,9 +29,9 @@ const fmtTime = (d: Date) => d.toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" 
 
 type Tone = "error" | "warn" | "ok";
 const TONE: Record<Tone, { cls: string; icon: ReactNode }> = {
-  error: { cls: "border-red-300 bg-red-50 text-red-900", icon: <XCircle /> },
-  warn: { cls: "border-amber-300 bg-amber-50 text-amber-900", icon: <AlertTriangle /> },
-  ok: { cls: "border-emerald-300 bg-emerald-50 text-emerald-900", icon: <CheckCircle2 /> },
+  error: { cls: "border-red-300 bg-red-50 text-red-900 dark:border-red-500/50 dark:bg-red-950/60 dark:text-red-100", icon: <XCircle /> },
+  warn: { cls: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/50 dark:bg-amber-950/60 dark:text-amber-100", icon: <AlertTriangle /> },
+  ok: { cls: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/50 dark:bg-emerald-950/60 dark:text-emerald-100", icon: <CheckCircle2 /> },
 };
 
 function Notice({ tone, title, children }: { tone: Tone; title?: string; children: ReactNode }) {
@@ -83,6 +84,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
             Sync terakhir: {lastSync ? fmtTime(lastSync) : "belum pernah"}
           </p>
         </div>
+        <ThemeToggle />
         <form action={syncData} className="flex flex-col items-start gap-1 sm:items-end">
           {hid}
           <SyncButton total={plan.dates.length * SITES.length} />
@@ -230,9 +232,9 @@ function SiteSection({ site, orderDate, plan, data, q }: { site: Site; orderDate
           <CardTitle className="text-xl capitalize">{site}</CardTitle>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>Sync: {sync.syncedAt ? fmtTime(sync.syncedAt) : "belum pernah"}</span>
-            <Badge variant="outline" className="text-emerald-700">+{diff.added.length}</Badge>
-            <Badge variant="outline" className="text-red-700">-{diff.removed.length}</Badge>
-            <Badge variant="outline" className="text-amber-700">~{diff.changed.length}</Badge>
+            <Badge variant="outline" className="text-emerald-700 dark:text-emerald-400">+{diff.added.length}</Badge>
+            <Badge variant="outline" className="text-red-700 dark:text-red-400">-{diff.removed.length}</Badge>
+            <Badge variant="outline" className="text-amber-700 dark:text-amber-400">~{diff.changed.length}</Badge>
           </div>
         </div>
         <CardDescription>Diff vs sync sebelumnya.</CardDescription>
@@ -242,10 +244,10 @@ function SiteSection({ site, orderDate, plan, data, q }: { site: Site; orderDate
           <details className="rounded-md border p-3 text-sm">
             <summary className="cursor-pointer font-medium">Rincian diff</summary>
             <ul className="mt-2 space-y-0.5 font-mono text-xs">
-              {diff.added.map((r) => <li key={"a" + r.date + r.room} className="text-emerald-700">+ {r.date} {r.room} ({r.guests ?? "-"}/{r.nights ?? "-"})</li>)}
-              {diff.removed.map((r) => <li key={"r" + r.date + r.room} className="text-red-700">- {r.date} {r.room}</li>)}
+              {diff.added.map((r) => <li key={"a" + r.date + r.room} className="text-emerald-700 dark:text-emerald-400">+ {r.date} {r.room} ({r.guests ?? "-"}/{r.nights ?? "-"})</li>)}
+              {diff.removed.map((r) => <li key={"r" + r.date + r.room} className="text-red-700 dark:text-red-400">- {r.date} {r.room}</li>)}
               {diff.changed.map((c) => (
-                <li key={"c" + c.after.date + c.after.room} className="text-amber-700">
+                <li key={"c" + c.after.date + c.after.room} className="text-amber-700 dark:text-amber-400">
                   ~ {c.after.date} {c.after.room}: {c.before.guests ?? "-"}/{c.before.nights ?? "-"} to {c.after.guests ?? "-"}/{c.after.nights ?? "-"}
                 </li>
               ))}
@@ -417,7 +419,7 @@ function OverrideSection({ site, orderDate, rows, ids, edit }: { site: Site; ord
                 {!r.cleaned && <Badge variant="destructive" className="ml-2">TIDAK dibersihkan</Badge>}
                 {r.sync === null && <Badge variant="outline" className="ml-2">kamar tidak ada di sync</Badge>}
                 {r.stale && (
-                  <Badge variant="outline" className="ml-2 border-amber-400 text-amber-800">
+                  <Badge variant="outline" className="ml-2 border-amber-400 text-amber-800 dark:border-amber-500/60 dark:text-amber-300">
                     sync berubah sejak dikoreksi (asli {val(r.override?.original?.guests)}/{val(r.override?.original?.nights)}), cek ulang
                   </Badge>
                 )}
