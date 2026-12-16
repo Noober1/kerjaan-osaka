@@ -1,0 +1,13 @@
+{
+  "name": "@osaka/scraper",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "scripts": {
+    "scrape": "bun src/cli.ts"
+  },
+  "dependencies": {
+    "@osaka/linen": "workspace:*",
+    "playwright-core": "^1"
+  }
+}

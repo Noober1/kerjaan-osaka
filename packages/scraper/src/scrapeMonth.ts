@@ -1,0 +1,59 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { chromium, type BrowserContext } from "playwright-core";
+import type { IsoDate } from "@osaka/linen";
+import { parseDay, type RoomDay } from "./parseDay";
+import { parseMonth, type DayCount, type MonthRef } from "./parseMonth";
+
+const BASE_URL = "https://connect.hotelsmart.jp/cleaner/";
+const PAGE_TIMEOUT_MS = 20_000;
+
+// Profil Chrome (cookie login) disimpan di luar repo.
+export const DEFAULT_PROFILE_DIR = process.env.MINPAKU_PROFILE ?? join(homedir(), ".osaka-control-panel", "minpaku-profile");
+
+export const CDP_PORT = Number(process.env.MINPAKU_CDP_PORT ?? 9222);
+
+// Sesi minpakuIN = session cookie: hilang kalau Chrome ditutup. Jadi scraper menyambung ke Chrome
+// yang dibiarkan terbuka (bun run scrape -- --chrome), bukan meluncurkan Chrome sendiri.
+export async function connectChrome(port = CDP_PORT): Promise<{ context: BrowserContext; disconnect: () => Promise<void> }> {
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => {
+    throw new Error(`Chrome belum jalan di port ${port}. Jalankan: bun run scrape -- --chrome (lalu login).`);
+  });
+  const context = browser.contexts()[0];
+  if (!context) throw new Error("Chrome tersambung tapi tidak punya konteks browser.");
+  return { context, disconnect: () => browser.close() };
+}
+
+export function monthUrl(houseId: number, { year, month }: MonthRef): string {
+  const date = `${year}-${String(month).padStart(2, "0")}-01`;
+  return `${BASE_URL}?date=${date}&type=month&house_id=${houseId}`;
+}
+
+export function dayUrl(houseId: number, date: IsoDate): string {
+  return `${BASE_URL}?date=${date}&type=day&house_id=${houseId}`;
+}
+
+export function reportUrl(reportId: number): string {
+  return `${BASE_URL}report/${reportId}`;
+}
+
+export async function loadHtml(context: BrowserContext, url: string, readySelector: string): Promise<string> {
+  const page = await context.newPage();
+  try {
+    await page.goto(url, { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });
+    await page.waitForSelector(readySelector, { timeout: PAGE_TIMEOUT_MS }).catch(() => undefined);
+    return await page.content();
+  } finally {
+    await page.close();
+  }
+}
+
+/** Buka tampilan 月 satu hotel dan parse jumlah kamar per hari. Gagal keras kalau login habis. */
+export async function scrapeMonth(context: BrowserContext, houseId: number, ref: MonthRef): Promise<DayCount[]> {
+  return parseMonth(await loadHtml(context, monthUrl(houseId, ref), ".day-cell"), ref);
+}
+
+/** Buka tampilan 日 satu hotel dan parse daftar kamar (nomor, tipe, tamu, malam, jam). */
+export async function scrapeDay(context: BrowserContext, houseId: number, date: IsoDate): Promise<RoomDay[]> {
+  return parseDay(await loadHtml(context, dayUrl(houseId, date), ".status-item"));
+}

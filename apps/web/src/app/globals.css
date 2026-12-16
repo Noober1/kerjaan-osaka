@@ -1,0 +1,10 @@
+body { font: 14px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 1rem; }
+table { border-collapse: collapse; margin: .5rem 0; }
+th, td { border: 1px solid #ccc; padding: 2px 8px; text-align: right; }
+th:first-child, td:first-child { text-align: left; }
+.err { background: #fee; border: 1px solid #c00; padding: .5rem; }
+.ok { background: #efe; border: 1px solid #080; padding: .5rem; }
+.warn { background: #ffd; border: 1px solid #aa0; padding: .5rem; }
+textarea { font: inherit; }
+fieldset { margin: 1rem 0; }
+input { width: 7em; }
