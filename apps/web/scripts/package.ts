@@ -38,7 +38,8 @@ const install = Bun.spawnSync(["bun", "install", "--production", "--linker", "ho
 if (install.exitCode !== 0) process.exit(install.exitCode ?? 1);
 cpSync(process.execPath, join(out, process.platform === "win32" ? "bun.exe" : "bun")); // no Bun install needed on target
 
-mkdirSync(join(out, "data"), { recursive: true });
+mkdirSync(join(out, "data", "logs"), { recursive: true });
+cpSync(join(web, "ops"), join(out, "ops"), { recursive: true }); // operator scripts (autostart, backup, update)
 writeFileSync(
   join(out, "start.cmd"),
   [
@@ -49,7 +50,15 @@ writeFileSync(
     "if not defined DB_FILE set DB_FILE=%~dp0data\\osaka.db",
     "if not defined MIGRATIONS_DIR set MIGRATIONS_DIR=%~dp0apps\\web\\drizzle",
     "if exist .env.local for /f \"usebackq tokens=1* delims==\" %%a in (\".env.local\") do set \"%%a=%%b\"",
-    "bun.exe --bun apps\\web\\server.js",
+    "if not exist data\\logs mkdir data\\logs",
+    "rem rotate at start when > 5 MB (shortcut: not mid-run; restart-on-failure/logon covers it), keep 3 old files",
+    "for %%F in (data\\logs\\server.log) do if %%~zF gtr 5242880 (",
+    "  if exist data\\logs\\server.log.3 del data\\logs\\server.log.3",
+    "  if exist data\\logs\\server.log.2 move /y data\\logs\\server.log.2 data\\logs\\server.log.3 >nul",
+    "  if exist data\\logs\\server.log.1 move /y data\\logs\\server.log.1 data\\logs\\server.log.2 >nul",
+    "  move /y data\\logs\\server.log data\\logs\\server.log.1 >nul",
+    ")",
+    "bun.exe --bun apps\\web\\server.js >> data\\logs\\server.log 2>&1",
     "",
   ].join("\r\n"),
 );
