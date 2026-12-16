@@ -103,7 +103,7 @@ Kartu **Hari libur vendor** di bawah: pilih vendor, isi tanggal libur, klik **Ta
 ## 11. FAQ singkat
 
 - **Bisa dari HP/PC lain?** Tidak di beta.
-- **Stok perlu diisi ulang tiap Hitung?** Isi lalu klik Hitung; stok tidak disimpan di server, hilang kalau halaman dibuka ulang.
+- **Stok disimpan?** Tidak di database; isian hanya ada di alamat halaman (URL). Buka panel dari awal = isi ulang. Klik Hitung setiap selesai mengisi.
 - **Mode gelap?** Tombol Gelap / Terang / Sistem di header.
 - **Salin gagal?** Pilih teks di kotak "Siap salin" lalu salin manual.
 - **Angka beda dengan Excel?** Catat tanggal, vendor, item, kedua angka; laporkan untuk acceptance.
