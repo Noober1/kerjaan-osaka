@@ -58,23 +58,48 @@ export function parseOverrideInput(get: Get): OverrideInput {
   return out;
 }
 
+/** Scope of one buffer form: a vendor's items, or "umum" (multiplier shared by the whole site). */
+export const BUFFER_SHARED = "umum";
+
 export interface BufferInput {
   site: Site;
+  scope: string;
+  /** Only this scope's items (vendor scope). Empty/0 omitted. */
   pct: Partial<Record<OrderItem, number>>;
-  longWindowMultiplier: number;
+  /** Only set for scope "umum". */
+  longWindowMultiplier?: number;
 }
 
-/** Validate a buffer form (fields `pct.<item>`, `multiplier`). Empty pct = 0 = omitted. */
+/** Validate one buffer form (fields `vendor`, `pct.<item>` of that vendor, or `multiplier` for "umum"). */
 export function parseBufferInput(get: Get): BufferInput {
   const site = get("site");
   if (!isSite(site)) throw new Error(`Lokasi tidak dikenal: ${site}`);
+  const scope = get("vendor");
+  if (scope === BUFFER_SHARED) {
+    return { site, scope, pct: {}, longWindowMultiplier: optNumber(get("multiplier"), "Pengali", 1, MAX_MULTIPLIER, false) ?? 1 };
+  }
+  if (!Object.hasOwn(ORDER_ITEMS, scope)) throw new Error(`Vendor tidak dikenal: ${scope}`);
   const pct: Partial<Record<OrderItem, number>> = {};
-  for (const item of ALL_ITEMS) {
+  for (const { item } of ORDER_ITEMS[scope]) {
     const n = optNumber(get(`pct.${item}`), `Buffer ${item}`, 0, MAX_BUFFER_PCT, false);
     if (n) pct[item] = n;
   }
-  const longWindowMultiplier = optNumber(get("multiplier"), "Pengali", 1, MAX_MULTIPLIER, false) ?? 1;
-  return { site, pct, longWindowMultiplier };
+  return { site, scope, pct };
+}
+
+export interface BufferRow {
+  pct: Record<string, number>;
+  longWindowMultiplier: number;
+}
+
+/** Apply one scoped form to the stored row: other vendors' items and the multiplier stay untouched. */
+export function mergeBuffer(stored: BufferRow | undefined, input: BufferInput): BufferRow {
+  const pct = { ...(stored?.pct ?? {}) };
+  if (input.scope !== BUFFER_SHARED) {
+    for (const { item } of ORDER_ITEMS[input.scope]) delete pct[item];
+    Object.assign(pct, input.pct);
+  }
+  return { pct, longWindowMultiplier: input.longWindowMultiplier ?? stored?.longWindowMultiplier ?? 1 };
 }
 
 /** Keep only the items this vendor orders (buffer rows hold every vendor's items; vendorOrder rejects foreign keys). */

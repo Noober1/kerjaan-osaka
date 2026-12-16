@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { addHoliday, addUnassigned, deleteHoliday, deleteOverride, deleteUnassigned, saveBuffer, saveOverride, syncData } from "./actions";
 import { loadData, loadHolidays } from "../lib/data";
+import { BUFFER_SHARED } from "../lib/inputs";
 import { SITES, VENDORS, type ManualEntry, buildOrder, latestSync, mergeUnassigned, overrideView, planOrder } from "../lib/pipeline";
 
 export const dynamic = "force-dynamic";
@@ -135,7 +136,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       {/* targets for the `form=` inputs of ManualFields (a <form> cannot nest in the GET form) */}
       {SITES.map((site) => <form key={site} id={`m-${site}`} action={addUnassigned} />)}
       {SITES.map((site) => <form key={site} id={`o-${site}`} action={saveOverride} />)}
-      {SITES.map((site) => <form key={site} id={`b-${site}`} action={saveBuffer} />)}
+      {SITES.flatMap((site) => [...VENDORS.map((v) => v.name), BUFFER_SHARED].map((scope) => <form key={`${site}-${scope}`} id={`b-${site}-${scope}`} action={saveBuffer} />))}
       {/* React drops a submitter's name/value when its formAction is a function, so delete ids travel in hidden inputs of their own forms */}
       {data.manual.map((m) => <DeleteForm key={m.id} id={`dm-${m.id}`} action={deleteUnassigned} rowId={m.id} orderDate={orderDate} />)}
       {Object.values(data.overrideIds).map((oid) => <DeleteForm key={oid} id={`do-${oid}`} action={deleteOverride} rowId={oid} orderDate={orderDate} />)}
@@ -451,25 +452,44 @@ function OverrideSection({ site, orderDate, rows, ids, edit }: { site: Site; ord
 }
 
 function BufferSection({ site, orderDate, row }: { site: Site; orderDate: IsoDate; row?: { pct: Record<string, number>; longWindowMultiplier: number } }) {
-  const id = `b-${site}`;
+  // one form per vendor + one "umum": saving one never overwrites the others (merged in saveBuffer)
+  const hidden = (id: string, scope: string) => (
+    <>
+      <input form={id} type="hidden" name="orderDate" value={orderDate} />
+      <input form={id} type="hidden" name="site" value={site} />
+      <input form={id} type="hidden" name="vendor" value={scope} />
+    </>
+  );
   return (
     <details className="rounded-md border p-3">
       <summary className="cursor-pointer text-sm font-semibold">Buffer {site}</summary>
-      <div className="mt-3 space-y-3">
-        <input form={id} type="hidden" name="orderDate" value={orderDate} />
-        <input form={id} type="hidden" name="site" value={site} />
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {VENDORS.flatMap((v) => ORDER_ITEMS[v.name].map((s) => (
-            <Field key={s.item} label={`${s.excelName} %`}>
-              <Input form={id} type="number" min="0" step="any" name={`pct.${s.item}`} defaultValue={row?.pct[s.item]} />
+      <div className="mt-3 space-y-4">
+        {VENDORS.map((v) => {
+          const id = `b-${site}-${v.name}`;
+          return (
+            <div key={v.name} className="space-y-3 rounded-md border bg-muted/30 p-3">
+              <h4 className="text-sm font-semibold">{v.name}</h4>
+              {hidden(id, v.name)}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {ORDER_ITEMS[v.name].map((s) => (
+                  <Field key={s.item} label={`${s.excelName} %`}>
+                    <Input form={id} type="number" min="0" step="any" name={`pct.${s.item}`} defaultValue={row?.pct[s.item]} />
+                  </Field>
+                ))}
+              </div>
+              <Button form={id} variant="secondary">Simpan buffer {v.name}</Button>
+            </div>
+          );
+        })}
+        <div className="space-y-3 rounded-md border bg-muted/30 p-3">
+          <h4 className="text-sm font-semibold">Umum (semua vendor)</h4>
+          {hidden(`b-${site}-${BUFFER_SHARED}`, BUFFER_SHARED)}
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label={`Pengali jendela ${LONG_WINDOW_DAYS}+ hari`}>
+              <Input form={`b-${site}-${BUFFER_SHARED}`} type="number" min="1" max="10" step="any" name="multiplier" defaultValue={row?.longWindowMultiplier ?? 1} className="w-32" />
             </Field>
-          )))}
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label={`Pengali jendela ${LONG_WINDOW_DAYS}+ hari`}>
-            <Input form={id} type="number" min="1" max="10" step="any" name="multiplier" defaultValue={row?.longWindowMultiplier ?? 1} className="w-32" />
-          </Field>
-          <Button form={id} variant="secondary">Simpan buffer</Button>
+            <Button form={`b-${site}-${BUFFER_SHARED}`} variant="secondary">Simpan pengali</Button>
+          </div>
         </div>
       </div>
     </details>
