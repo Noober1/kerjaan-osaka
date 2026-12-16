@@ -7,7 +7,7 @@ import { checkRoom, createOverride, roomTypeOf } from "@osaka/linen";
 import { db } from "../db";
 import * as t from "../db/schema";
 import { loadHolidays } from "../lib/data";
-import { parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "../lib/inputs";
+import { mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "../lib/inputs";
 import { SITES, VENDORS, planOrder } from "../lib/pipeline";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -135,7 +135,8 @@ export async function saveBuffer(f: FormData) {
   const orderDate = str(f, "orderDate");
   try {
     const b = parseBufferInput((k) => str(f, k));
-    const v = { pct: b.pct as Record<string, number>, longWindowMultiplier: b.longWindowMultiplier };
+    const [stored] = await db().select().from(t.bufferSettings).where(eq(t.bufferSettings.site, b.site));
+    const v = mergeBuffer(stored, b);
     await db().insert(t.bufferSettings).values({ site: b.site, ...v }).onConflictDoUpdate({ target: t.bufferSettings.site, set: v });
   } catch (e) {
     return back(orderDate, { error: e instanceof Error ? e.message : String(e) });
