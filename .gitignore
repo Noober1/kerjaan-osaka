@@ -2,3 +2,5 @@ node_modules/
 .env
 dist/
 data/
+.env*.local
+apps/web/AGENTS.md

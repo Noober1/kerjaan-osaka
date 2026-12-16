@@ -1,10 +1,15 @@
 {
   "name": "osaka-control-panel",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "test": "bun test --pass-with-no-tests",
-    "typecheck": "tsc --noEmit && bun run --cwd apps/web typecheck"
+    "typecheck": "tsc --noEmit && bun run --cwd apps/web typecheck",
+    "scrape": "bun packages/scraper/src/cli.ts",
+    "order": "bun packages/scraper/src/orderCli.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

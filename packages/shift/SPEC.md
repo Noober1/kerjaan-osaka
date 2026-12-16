@@ -41,3 +41,15 @@ Package ini membantu menyusun jadwal shift staf pembersih per lokasi (Shinsaibas
 - Aturan kerja: maksimum hari berturut-turut, hari libur wajib, batas jam. Belum diketahui, jangan ditebak di kode.
 - Siapa yang mengubah jadwal dan bagaimana staf diberi tahu (di luar lingkup awal)?
 - Apakah ada sumber jadwal yang sudah ada (Excel/Chatwork) yang harus ditiru formatnya?
+
+## Keputusan implementasi
+
+Semua poin di bawah adalah keputusan agent, belum dikonfirmasi user.
+
+- `capacityPerStaff` wajib diisi pemanggil (error kalau <= 0). `minStaffOnWorkDay` default 0, `highLoadRooms` default undefined (peringatan beban tinggi mati). Tidak ada angka di kode.
+- Staf dibutuhkan = ceil(kamar / kapasitas), beban 0 → 0, selain itu minimal `minStaffOnWorkDay`. Kapasitas tidak dibedakan per tipe kamar/lokasi; waktu bersih per tipe belum diimplementasi.
+- Draf jadwal greedy: per tanggal, per lokasi sesuai urutan input, ambil staf tersedia dengan penugasan paling sedikit. Tanpa aturan hari berturut-turut/jam kerja. Satu orang satu lokasi per hari kecuali `multiSite: true`.
+- Override = delta jumlah staf dibutuhkan per tanggal+lokasi (bukan memilih nama staf); tercatat di `DayPlan.override`.
+- "Perkiraan" = tanggal >= `estimatedFrom` (parameter). Peringatan: `shortage`, `estimated`, `highLoad`.
+- Selisih sync dihitung `diffPlans(prev, next)` pada draf (kamar, kebutuhan, nama staf).
+- Format keluaran: TSV tanggal x staf, sel = kode lokasi.

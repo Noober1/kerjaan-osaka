@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { checkBasicAuth } from "./lib/basic-auth";
 
 /** Single shared-secret gate (HTTP Basic, any username). PANEL_PASSWORD unset: open in dev, closed in production. */
 export function proxy(req: NextRequest) {
@@ -8,10 +9,6 @@ export function proxy(req: NextRequest) {
       ? new NextResponse("PANEL_PASSWORD belum diisi.", { status: 503 })
       : NextResponse.next();
   }
-  const auth = req.headers.get("authorization") ?? "";
-  if (auth.startsWith("Basic ")) {
-    const pass = atob(auth.slice(6)).split(":").slice(1).join(":");
-    if (pass === secret) return NextResponse.next();
-  }
+  if (checkBasicAuth(req.headers.get("authorization"), secret)) return NextResponse.next();
   return new NextResponse("Login diperlukan.", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="osaka"' } });
 }

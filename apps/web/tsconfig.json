@@ -15,6 +15,7 @@
     "allowJs": false,
     "incremental": true,
     "isolatedModules": true,
+    "paths": { "@/*": ["./src/*"] },
     "resolveJsonModule": true,
     "plugins": [
       {

@@ -39,4 +39,14 @@ Package ini menghasilkan ringkasan laporan operasional dari data yang sudah ada 
 - Apakah laporan memerlukan data keuangan (biaya linen per order, harga vendor)? Harga tidak ada di repo.
 - Apakah perlu pembanding antar bulan atau hanya ringkasan satu periode?
 - Apakah kinerja staf (kamar per orang) masuk laporan? Itu bergantung pada package shift dan data penugasan yang belum ada.
-- Seberapa lama riwayat order disimpan, dan di mana (database Neon di apps/web belum disiapkan)?
+- Seberapa lama riwayat order disimpan, dan di mana (SQLite lokal `data/osaka.db` di apps/web)?
+
+## Keputusan implementasi
+
+Semua poin di bawah adalah keputusan agent, belum dikonfirmasi user.
+
+- `rooms` harian = kamar bernomor tanpa duplikat; baris tanpa nomor (`unassigned`) dan nomor ganda (`duplicates`) dilaporkan terpisah. Akibatnya angka bisa lebih kecil dari header 月 (yang menghitung unassigned).
+- Tanggal > `today` = `scheduled` (selesai selalu 0); tanggal <= today = `past`. Hanya `清掃済` selesai. Baris tipe null dihitung di grup `(unassigned)`.
+- Data tidak ada (`rows` undefined / hari tanpa `DayCount`) = `no-data` / `missingDays`, tidak pernah nol. Rata-rata dihitung atas hari yang punya data.
+- Order bulanan difilter per lokasi dan `orderDate` (bukan 納品) di bulan kalender. `OrderRecord` dibuat di package ini (jumlah final); tidak ada harga/biaya, tidak ada perbandingan antar bulan, tidak ada kinerja staf.
+- `DataSource` (syncedAt, version) diisi pemanggil; hanya diteruskan ke keluaran. Format keluaran: teks TSV.

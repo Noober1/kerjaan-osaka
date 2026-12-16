@@ -11,3 +11,11 @@ Next.js panel, jalan lokal di PC kantor dengan SQLite (bun:sqlite). Wajib dijala
 6. Backup = salin file `data/osaka.db`.
 
 Decisions: `plans/decisions-web.md`.
+
+## Deploy ke PC kantor (folder mandiri)
+- **Build** (di mesin dev, perlu internet): `bun run package` di `apps/web` -> folder `apps/web/dist` (berisi `bun.exe`, server Next, migrasi, `start.cmd`). Salin seluruh folder ke PC kantor.
+- **Jalankan**: buat `dist/.env.local` berisi `PANEL_PASSWORD=...` (wajib; tanpa itu server menjawab 503), lalu klik `start.cmd`. Default port 3000 (`PORT`), DB di `dist/data/osaka.db` (`DB_FILE`). Default hanya listen di `127.0.0.1` (PC itu sendiri): buka `http://127.0.0.1:3000`, user bebas, password = PANEL_PASSWORD.
+- **Akses LAN (opsional)**: set `HOSTNAME=0.0.0.0` sebelum `start.cmd`. Basic auth lewat HTTP polos tidak terenkripsi (password terlihat di jaringan), jadi JANGAN buka ke LAN tanpa TLS (reverse proxy HTTPS / VPN).
+- **Update**: build ulang, ganti folder `dist` lama dengan yang baru tapi pertahankan folder `data/` (dan `.env.local`). Migrasi otomatis.
+- **Backup**: salin `data/osaka.db` (hentikan server dulu, atau salin saat idle).
+- Detail keputusan dan yang belum diuji: `plans/decisions-deploy.md`.
