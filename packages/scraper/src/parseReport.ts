@@ -13,6 +13,8 @@ export interface ReportInfo {
   kamar: string | null;
   /** null = tidak ada booking berikutnya yang sudah masuk. */
   next: NextStay | null;
+  /** Ada bila blok 次チェックイン ada tapi tak terbaca: next null, kamar ini jatuh ke kapasitas ranjang. */
+  warning?: string;
 }
 
 const pad2 = (n: number): string => String(n).padStart(2, "0");
@@ -60,5 +62,11 @@ export function parseReport(html: string, cleaningDate: IsoDate): ReportInfo {
   if (kamar === undefined) throw new Error(`Nomor kamar tidak terbaca dari "${room}".`);
 
   const at = html.indexOf("次チェックイン情報");
-  return { kamar, next: at === -1 ? null : parseNext(html.slice(at), cleaningDate) };
+  if (at === -1) return { kamar, next: null };
+  try {
+    return { kamar, next: parseNext(html.slice(at), cleaningDate) };
+  } catch (e) {
+    // Blok ada tapi bentuknya tak dikenal: degradasi per kamar (kapasitas ranjang), jangan gagalkan seluruh sync.
+    return { kamar, next: null, warning: e instanceof Error ? e.message : String(e) };
+  }
 }

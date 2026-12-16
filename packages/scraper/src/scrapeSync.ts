@@ -17,6 +17,7 @@ export async function scrapeReport(context: BrowserContext, reportId: number, da
 export async function scrapeSyncDay(context: BrowserContext, site: Site, date: IsoDate): Promise<SyncDay> {
   const days = await scrapeDay(context, HOUSES[site], date);
   const next = new Map<number, NextStay | null>();
+  const warnings: string[] = [];
   for (const day of days) {
     if (day.kamar === null) continue;
     const report = await scrapeReport(context, day.reportId, date);
@@ -24,6 +25,7 @@ export async function scrapeSyncDay(context: BrowserContext, site: Site, date: I
       throw new Error(`Laporan ${day.reportId}: kamar ${report.kamar ?? "未定"} tidak sama dengan daftar (${day.kamar}).`);
     }
     next.set(day.reportId, report.next);
+    if (report.warning) warnings.push(`kamar ${day.kamar} ${date}: ${report.warning}`);
   }
-  return toSyncRows(site, date, days, next);
+  return { ...toSyncRows(site, date, days, next), warnings };
 }
