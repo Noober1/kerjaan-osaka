@@ -9,6 +9,7 @@ import * as t from "../db/schema";
 import { loadHolidays } from "../lib/data";
 import { keepInputParams, mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, syncMessage, tabFromReferer } from "../lib/inputs";
 import { SITES, VENDORS, mergeUnassigned, planOrder } from "../lib/pipeline";
+import { resetProgress, startProgress, tickProgress } from "../lib/sync-progress";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const optInt = (f: FormData, k: string) => (str(f, k) === "" ? null : Number(str(f, k)));
@@ -31,6 +32,7 @@ export async function syncData(f: FormData) {
   const warnings: string[] = [];
   try {
     const { dates } = planOrder(orderDate, (await loadHolidays()).byVendor);
+    startProgress(dates.length * SITES.length);
     const { connectChrome, scrapeSyncDay } = await import("@osaka/scraper");
     const { context, disconnect } = await connectChrome();
     const days: ({ site: string; date: string } & Omit<Awaited<ReturnType<typeof scrapeSyncDay>>, "warnings">)[] = [];
@@ -40,6 +42,7 @@ export async function syncData(f: FormData) {
           const { warnings: dayWarnings, ...day } = await scrapeSyncDay(context, site, date);
           warnings.push(...dayWarnings);
           days.push({ site, date, ...day });
+          tickProgress();
         }
       }
     } finally {
@@ -54,6 +57,7 @@ export async function syncData(f: FormData) {
     return back(orderDate, { error: e instanceof Error ? e.message : String(e) });
   } finally {
     syncing = false;
+    resetProgress();
   }
   return back(orderDate, { ok: msg });
 }

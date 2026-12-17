@@ -6,13 +6,13 @@ import type { RoomDay } from "@osaka/scraper";
 export const syncSnapshots = sqliteTable(
   "sync_snapshots",
   {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  site: text("site").notNull(),
-  date: text("date").notNull(), // YYYY-MM-DD
-  rows: text("rows", { mode: "json" }).$type<SyncRow[]>().notNull(),
-  unassigned: text("unassigned", { mode: "json" }).$type<RoomDay[]>().notNull(),
-  duplicates: text("duplicates", { mode: "json" }).$type<RoomDay[]>().notNull(),
-  syncedAt: integer("synced_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    site: text("site").notNull(),
+    date: text("date").notNull(), // YYYY-MM-DD
+    rows: text("rows", { mode: "json" }).$type<SyncRow[]>().notNull(),
+    unassigned: text("unassigned", { mode: "json" }).$type<RoomDay[]>().notNull(),
+    duplicates: text("duplicates", { mode: "json" }).$type<RoomDay[]>().notNull(),
+    syncedAt: integer("synced_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
   },
   (t) => [index("sync_snapshots_site_date_synced_idx").on(t.site, t.date, t.syncedAt)],
 );

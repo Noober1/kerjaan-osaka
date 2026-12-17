@@ -5,40 +5,25 @@ import { useFormStatus } from "react-dom";
 import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/** Submit button for the sync form: disabled while pending, with elapsed time and k/N progress polled from /api/sync-progress. */
+/** Submit button for the sync form: disabled while pending, with elapsed time and k/N per-day scrape progress polled from /api/sync-progress. */
 export function SyncButton({ total }: { total: number }) {
   const { pending } = useFormStatus();
   const [elapsed, setElapsed] = useState(0);
   const [done, setDone] = useState(0);
-  const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
     if (!pending) return;
     const start = Date.now();
-    let baseline: number | null = null;
     let alive = true;
     setElapsed(0);
     setDone(0);
-    setUnavailable(false);
-    // baseline is taken right after click; the first snapshot lands ~15s later
-    fetch("/api/sync-progress")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((j) => {
-        if (typeof j.maxId !== "number") throw new Error("maxId bukan angka");
-        baseline = j.maxId;
-      })
-      .catch((e) => {
-        console.warn("sync-progress baseline gagal", e);
-        if (alive) setUnavailable(true);
-      });
     const timer = setInterval(async () => {
       setElapsed(Math.floor((Date.now() - start) / 1000));
-      if (baseline === null) return;
       try {
-        const r = await fetch(`/api/sync-progress?after=${baseline}`);
+        const r = await fetch("/api/sync-progress");
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const j = await r.json();
-        if (alive && typeof j.count === "number") setDone(Math.min(j.count, total));
+        if (alive && typeof j.done === "number") setDone(Math.min(j.done, total));
       } catch (e) {
         console.warn("sync-progress poll gagal (coba lagi)", e); // transient; next tick retries
       }
