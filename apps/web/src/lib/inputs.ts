@@ -131,6 +131,16 @@ export function tabFromReferer(referer: string | null, allowed: readonly string[
   }
 }
 
+/** Typed-but-unsaved form values (stock.*, bag.*) mirrored into the page URL; carried through the redirect. */
+export function keepInputParams(referer: string | null): Record<string, string> {
+  if (!referer) return {};
+  try {
+    return Object.fromEntries([...new URL(referer).searchParams].filter(([k]) => /^(stock|bag)\./.test(k)));
+  } catch {
+    return {};
+  }
+}
+
 /** Validate site+date for the manual-entry / holiday forms. Throws a user-facing Error. */
 export function parseSiteDate(site: string, date: string): { site: Site; date: IsoDate } {
   if (!isSite(site)) throw new Error(`Lokasi tidak dikenal: ${site}`);
