@@ -22,7 +22,7 @@ export interface DailyReport {
   date: IsoDate;
   /** no-data: belum pernah sync (bukan nol). scheduled: tanggal belum lewat. past: sudah lewat/hari ini. */
   state: "no-data" | "scheduled" | "past";
-  /** Kamar bernomor, tanpa duplikat. */
+  /** Kamar bernomor, tanpa duplikat; MENGECUALIKAN unassigned (beda dengan DayLoad.rooms/MonthlyReport.totalRooms yang menyertakannya; total = rooms + unassigned). */
   rooms: number;
   done: number;
   pending: number;
@@ -35,7 +35,7 @@ export interface DailyReport {
 
 /**
  * Laporan harian satu lokasi. rows undefined = tidak ada data sync.
- * today: tanggal > today → "scheduled", tidak ada yang dihitung selesai.
+ * today harus tanggal JST (YYYY-MM-DD). today: tanggal > today → "scheduled", tidak ada yang dihitung selesai.
  */
 export function dailyReport(site: Site, date: IsoDate, rows: readonly RoomDay[] | undefined, today: IsoDate, source: DataSource = {}): DailyReport {
   const base = { site, date, source, byType: {}, rooms: 0, done: 0, pending: 0, unassigned: 0, duplicates: [] };
@@ -81,7 +81,7 @@ export function formatDaily(r: DailyReport): string {
     `belum\t${r.pending}`,
     ...Object.entries(r.byType).map(([t, n]) => `tipe ${t}\t${n}`),
   ];
-  if (r.unassigned) lines.push(`catatan: tanpa nomor kamar\t${r.unassigned}`);
+  if (r.unassigned) lines.push(`catatan: tanpa nomor kamar\t${r.unassigned}`, `total termasuk tanpa nomor\t${r.rooms + r.unassigned}`);
   if (r.duplicates.length) lines.push(`catatan: duplikat\t${r.duplicates.join(",")}`);
   const src = sourceLine(r.source);
   if (src) lines.push(src);
