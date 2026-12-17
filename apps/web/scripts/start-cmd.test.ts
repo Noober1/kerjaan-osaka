@@ -13,6 +13,12 @@ test("restart loop wraps rotation and server launch", () => {
   expect(START_CMD_LINES.at(-2)).toBe("goto loop");
 });
 
+test("server is launched with the bundled bun.exe by explicit path, not via PATH", () => {
+  const line = START_CMD_LINES.find((l) => l.includes("--bun apps\\web\\server.js"));
+  expect(line?.startsWith("\"%~dp0bun.exe\" ")).toBe(true);
+  expect(START_CMD_LINES.some((l) => l.startsWith("bun.exe"))).toBe(false);
+});
+
 test("server output is appended to server.log", () => {
   expect(START_CMD).toContain(">> data\\logs\\server.log 2>&1");
 });
@@ -22,7 +28,7 @@ test.skipIf(process.platform !== "win32")("rotation block works in a path with s
   mkdirSync(join(dir, "data", "logs"), { recursive: true });
   writeFileSync(join(dir, "data", "logs", "server.log"), "x".repeat(5242881));
   const start = START_CMD_LINES.indexOf(":loop") + 1;
-  const end = START_CMD_LINES.findIndex((l) => l.startsWith("bun.exe"));
+  const end = START_CMD_LINES.findIndex((l) => l.includes("bun.exe\" --bun"));
   const script = ["@echo off", `cd /d "${dir}"`, ...START_CMD_LINES.slice(start, end), ""].join("\r\n");
   writeFileSync(join(dir, "rot.cmd"), script);
   const r = Bun.spawnSync(["cmd.exe", "/c", join(dir, "rot.cmd")]);

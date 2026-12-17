@@ -19,7 +19,8 @@ export const START_CMD_LINES = [
   "  if exist data\\logs\\server.log.1 move /y data\\logs\\server.log.1 data\\logs\\server.log.2 >nul",
   "  move /y data\\logs\\server.log data\\logs\\server.log.1 >nul",
   ")",
-  "bun.exe --bun apps\\web\\server.js >> data\\logs\\server.log 2>&1",
+  // Explicit path: with NoDefaultCurrentDirectoryInExePath=1 a bare `bun.exe` resolves via PATH, not the bundled runtime.
+  "\"%~dp0bun.exe\" --bun apps\\web\\server.js >> data\\logs\\server.log 2>&1",
   "rem server exited: wait, then restart (Task Scheduler restart-on-failure is not reliable here)",
   "timeout /t 60 /nobreak >nul",
   "goto loop",
