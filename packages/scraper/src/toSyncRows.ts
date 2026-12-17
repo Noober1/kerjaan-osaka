@@ -8,6 +8,8 @@ export interface SyncDay {
   unassigned: RoomDay[];
   /** Baris kedua dst untuk kamar yang sama di hari yang sama (entri ganda di minpakuIN, contoh 803 Shinsaibashi 22 Des 2026). */
   duplicates: RoomDay[];
+  /** Kamar yang detailnya tak terbaca (format "kamar X YYYY-MM-DD: alasan"); barisnya jatuh ke kapasitas ranjang. */
+  warnings: string[];
 }
 
 /**
@@ -42,5 +44,5 @@ export function toSyncRows(
     const stay = next.get(day.reportId);
     rows.push(stay ? { site, date, room: day.kamar, guests: stay.guests, nights: stay.nights } : { site, date, room: day.kamar });
   }
-  return { rows, unassigned, duplicates };
+  return { rows, unassigned, duplicates, warnings: [] };
 }

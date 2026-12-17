@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { HIKARI, ICROSS } from "@osaka/linen";
-import { bufferForVendor, isRealIsoDate, mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "./inputs";
+import { bufferForVendor, isRealIsoDate, mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, syncMessage, tabFromReferer } from "./inputs";
 import { buildOrder, overrideView, planOrder } from "./pipeline";
 
 const form = (o: Record<string, string>) => (k: string) => o[k] ?? "";
@@ -146,5 +146,16 @@ describe("overrideView edge cases", () => {
     ];
     expect(overrideView("shinsaibashi", {}, ov).map((r) => r.date)).toEqual(["2026-12-24", "2026-12-26"]);
     expect(overrideView("kuromon", {}, ov)).toHaveLength(1);
+  });
+});
+
+describe("syncMessage", () => {
+  test("tanpa warning: pesan lama", () => {
+    expect(syncMessage(3, 2, [])).toBe("Sync selesai (3 hari, 2 lokasi).");
+  });
+  test("dengan warning: ditempel 'Peringatan: a; b'", () => {
+    expect(syncMessage(3, 2, ["kamar 503 2026-12-16: x", "kamar 504 2026-12-16: y"])).toBe(
+      "Sync selesai (3 hari, 2 lokasi). Peringatan: kamar 503 2026-12-16: x; kamar 504 2026-12-16: y",
+    );
   });
 });

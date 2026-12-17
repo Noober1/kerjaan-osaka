@@ -12,6 +12,21 @@ const PAGE_TIMEOUT_MS = 20_000;
 // Profil Chrome (cookie login) disimpan di luar repo.
 export const DEFAULT_PROFILE_DIR = process.env.MINPAKU_PROFILE ?? join(homedir(), ".osaka-control-panel", "minpaku-profile");
 
+/** Jeda minimum antar pemuatan halaman (ms). MINPAKU_DELAY_MS, default 1000, 0 = tanpa jeda. */
+export const DEFAULT_DELAY_MS = 1000;
+
+export function parseDelayMs(raw: string | undefined): number {
+  const n = raw === undefined || raw.trim() === "" ? NaN : Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_DELAY_MS;
+}
+
+/** Sisa waktu tunggu supaya jarak antar load >= delayMs. `lastAt` null = belum pernah load. */
+export function remainingDelay(lastAt: number | null, now: number, delayMs: number): number {
+  return lastAt === null ? 0 : Math.max(0, lastAt + delayMs - now);
+}
+
+let lastLoadAt: number | null = null;
+
 export const CDP_PORT = Number(process.env.MINPAKU_CDP_PORT ?? 9222);
 
 // Sesi minpakuIN = session cookie: hilang kalau Chrome ditutup. Jadi scraper menyambung ke Chrome
@@ -49,6 +64,8 @@ export function assertNotLoginPage(html: string, url: string): void {
  * (tak ada container yang pasti ada di fixture), jadi untuk itu cukup pastikan bukan halaman login.
  */
 export async function loadHtml(context: BrowserContext, url: string, readySelector: string, required = true): Promise<string> {
+  const wait = remainingDelay(lastLoadAt, Date.now(), parseDelayMs(process.env.MINPAKU_DELAY_MS));
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   const page = await context.newPage();
   try {
     await page.goto(url, { waitUntil: "networkidle", timeout: PAGE_TIMEOUT_MS });
@@ -62,6 +79,7 @@ export async function loadHtml(context: BrowserContext, url: string, readySelect
     if (!found && required) throw new Error(`Elemen "${readySelector}" tidak muncul dalam ${PAGE_TIMEOUT_MS}ms di ${url}.`);
     return html;
   } finally {
+    lastLoadAt = Date.now();
     await page.close();
   }
 }

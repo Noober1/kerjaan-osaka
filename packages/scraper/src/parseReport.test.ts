@@ -61,13 +61,27 @@ describe("parseReport", () => {
     expect(() => parseReport("<main>lain</main>", "2026-12-16")).toThrow(/laporan/i);
   });
 
-  test("blok 次チェックイン ada tapi 人数 hilang: error, bukan 0", () => {
+  test("blok 次チェックイン ada tapi 人数 hilang: next null + warning, bukan 0 dan bukan throw", () => {
     const html = sameDay.replace(/(次チェックイン情報.*?)<td class="c-table_item">人数<\/td>/s, '$1<td class="c-table_item">x</td>');
-    expect(() => parseReport(html, "2026-12-16")).toThrow(/人数/);
+    const r = parseReport(html, "2026-12-16");
+    expect(r).toMatchObject({ kamar: "503", next: null });
+    expect(r.warning).toMatch(/人数/);
   });
 
-  test("blok 次チェックイン ada tapi 利用期間 rusak: error", () => {
+  test("blok 次チェックイン ada tapi 利用期間 rusak: next null + warning", () => {
     const html = sameDay.replace("12/16 16:00 ~ 12/19 10:00", "belum ditentukan");
-    expect(() => parseReport(html, "2026-12-16")).toThrow(/利用期間/);
+    const r = parseReport(html, "2026-12-16");
+    expect(r).toMatchObject({ kamar: "503", next: null });
+    expect(r.warning).toMatch(/利用期間/);
+  });
+
+  test("blok 次チェックイン kosong (tanpa tabel): next null + warning", () => {
+    const html = sameDay.replace(/(次チェックイン情報<\/h3>).*?<\/section>/s, "$1</section>");
+    expect(parseReport(html, "2026-12-16").warning).toBeTruthy();
+  });
+
+  test("tanpa blok sama sekali: next null TANPA warning", () => {
+    const html = sameDay.replace(/<h3 class="mt_30px">次チェックイン情報<\/h3>.*?<\/section>/s, "</section>");
+    expect(parseReport(html, "2026-12-16").warning).toBeUndefined();
   });
 });

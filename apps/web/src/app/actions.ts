@@ -7,7 +7,7 @@ import { checkRoom, createOverride, roomTypeOf } from "@osaka/linen";
 import { db } from "../db";
 import * as t from "../db/schema";
 import { loadHolidays } from "../lib/data";
-import { mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, tabFromReferer } from "../lib/inputs";
+import { mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, syncMessage, tabFromReferer } from "../lib/inputs";
 import { SITES, VENDORS, planOrder } from "../lib/pipeline";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -23,6 +23,7 @@ async function back(orderDate: string, params: Record<string, string>): Promise<
 export async function syncData(f: FormData) {
   const orderDate = str(f, "orderDate");
   let msg = "";
+  const warnings: string[] = [];
   try {
     const { dates } = planOrder(orderDate, (await loadHolidays()).byVendor);
     const { connectChrome, scrapeSyncDay } = await import("@osaka/scraper");
@@ -30,14 +31,15 @@ export async function syncData(f: FormData) {
     try {
       for (const site of SITES) {
         for (const date of dates) {
-          const day = await scrapeSyncDay(context, site, date);
+          const { warnings: dayWarnings, ...day } = await scrapeSyncDay(context, site, date);
+          warnings.push(...dayWarnings);
           await db().insert(t.syncSnapshots).values({ site, date, ...day });
         }
       }
     } finally {
       await disconnect();
     }
-    msg = `Sync selesai (${dates.length} hari, ${SITES.length} lokasi).`;
+    msg = syncMessage(dates.length, SITES.length, warnings);
   } catch (e) {
     return back(orderDate, { error: e instanceof Error ? e.message : String(e) });
   }

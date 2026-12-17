@@ -43,3 +43,7 @@ Rumus: per lokasi, 1 request per hari (daftar 日) + 1 request per kamar ber-nom
 - Sync hanya dipicu tombol manual (sudah di SPEC), bukan jadwal.
 - Cache hasil per (lokasi, tanggal, reportId) dengan timestamp; sync ulang hanya untuk hari dalam jendela order aktif dan hari yang diminta user. Hari lampau tidak di-scrape ulang.
 - Batas horizon: default 14 hari, maks 35 hari; tampilan 月 boleh untuk melihat gambaran jauh dengan harga 2 request/bulan/hotel.
+
+## 7. Implementasi §5 dan §6 (feat/scraper-tolerant-sync)
+- §5 jadi kode: blok 次チェックイン yang ada tapi tak terbaca (利用期間/人数 hilang, tanggal tak valid) tidak lagi melempar. `parseReport` mengembalikan `next: null` + `warning`; `scrapeSyncDay` mengumpulkannya ke `SyncDay.warnings` (string "kamar X YYYY-MM-DD: alasan"). Kamar itu jatuh ke kapasitas ranjang. Blok yang memang tidak ada tetap `next: null` tanpa warning. Halaman login / bukan halaman laporan / 部屋番号 hilang tetap melempar.
+- §6 sebagian: jeda antar pemuatan halaman via `MINPAKU_DELAY_MS` (default 1000 ms, 0 mematikan, nilai tak valid jatuh ke default), diterapkan di `loadHtml` (jeda dihitung dari akhir load sebelumnya, load pertama tanpa jeda). Jeda acak 1-3 d dan cache belum dikerjakan.
