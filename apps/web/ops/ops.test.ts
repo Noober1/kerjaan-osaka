@@ -50,6 +50,8 @@ function makeDist(version: string, port: number, withDb = true) {
   if (withDb) cpSync(template, join(dist, "data", "osaka.db"));
   return dist;
 }
+const sibling = (dist: string, prefix: string) => readdirSync(join(dist, "..")).filter((n) => n.startsWith(`${dist.split(/[\\/]/).pop()}${prefix}`));
+const beforeRestore = (db: string) => readdirSync(join(db, "..")).filter((n) => /^osaka\.db\.before-restore-\d{8}-\d{6}$/.test(n)).map((n) => join(db, "..", n));
 const stopPort = (port: number) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`]);
 const served = async (port: number) => (await fetch(`http://127.0.0.1:${port}/`)).text();
 
@@ -111,6 +113,25 @@ describe.skipIf(!win)("backup.ps1", () => {
     expect(ps("backup.ps1", ["-DistDir", dist]).code).toBe(0);
     expect(readdirSync(other).length).toBe(1);
   }, 60000);
+  test("BACKUP_KEEP=0 is rejected and nothing is pruned", async () => {
+    const dist = makeDist("1", await freePort());
+    const bdir = join(root, "bk-keep0");
+    expect(ps("backup.ps1", ["-DistDir", dist, "-BackupDir", bdir]).code).toBe(0);
+    writeFileSync(join(dist, ".env.local"), `PORT=1\r\nBACKUP_KEEP=0\r\n`);
+    const r = ps("backup.ps1", ["-DistDir", dist, "-BackupDir", bdir]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("at least 1");
+    expect(readdirSync(bdir).length).toBe(1);
+  }, 60000);
+  test("relative DB_FILE and BACKUP_DIR resolve against the dist folder", async () => {
+    const dist = makeDist("1", await freePort());
+    cpSync(join(dist, "data", "osaka.db"), join(dist, "data", "alt.db"));
+    rmSync(join(dist, "data", "osaka.db"));
+    writeFileSync(join(dist, ".env.local"), `PORT=1\r\nDB_FILE=data\\alt.db\r\nBACKUP_DIR=bk-rel\r\n`);
+    const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, "ops", "backup.ps1"), "-DistDir", dist], { stdout: "pipe", stderr: "pipe", cwd: root });
+    expect(r.exitCode, r.stdout.toString() + r.stderr.toString()).toBe(0);
+    expect(readdirSync(join(dist, "bk-rel")).length).toBe(1);
+  }, 60000);
   test("exits non-zero when the DB is missing", async () => {
     const dist = makeDist("1", await freePort(), false);
     const r = ps("backup.ps1", ["-DistDir", dist]);
@@ -129,7 +150,34 @@ describe.skipIf(!win)("restore.ps1", () => {
     const r = ps("restore.ps1", ["-DistDir", dist, "-Backup", bk]);
     expect(r.code).toBe(0);
     expect(rows(db)).toEqual(["a"]);
-    expect(rows(`${db}.before-restore`)).toEqual(["a", "b"]);
+    const kept = beforeRestore(db);
+    expect(kept.length).toBe(1);
+    expect(rows(kept[0])).toEqual(["a", "b"]);
+  }, 60000);
+  test("leftover -journal is removed so it cannot corrupt the restored DB", async () => {
+    const dist = makeDist("1", await freePort());
+    const db = join(dist, "data", "osaka.db");
+    ps("backup.ps1", ["-DistDir", dist]);
+    const bk = join(dist, "data", "backups", readdirSync(join(dist, "data", "backups"))[0]);
+    writeFileSync(`${db}-journal`, Buffer.alloc(2048, 7)); // stale garbage journal
+    const r = ps("restore.ps1", ["-DistDir", dist, "-Backup", bk]);
+    expect(r.code, r.out).toBe(0);
+    expect(existsSync(`${db}-journal`)).toBe(false);
+    expect(integrityCheck(db)).toBe("ok");
+    expect(rows(db)).toEqual(["a"]);
+  }, 60000);
+  test("restored copy failing the check puts the previous DB back", async () => {
+    const dist = makeDist("1", await freePort());
+    const db = join(dist, "data", "osaka.db");
+    addRow(db, "b");
+    // Passes the pre-check on the backup but fails the post-copy check: swap the file under restore via a poisoned copy.
+    const poisoned = join(root, "poison.db");
+    cpSync(template, poisoned);
+    writeFileSync(join(dist, "ops", "db-tool.ts"), readFileSync(join(opsDir, "db-tool.ts"), "utf8").replace("if (import.meta.main) {", `if (import.meta.main) {\n  if (process.argv[2] === "check" && process.argv[3].endsWith("osaka.db") && process.env.POISON_DB) { console.log("malformed"); process.exit(1); }`));
+    const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, "ops", "restore.ps1"), "-DistDir", dist, "-Backup", poisoned], { stdout: "pipe", stderr: "pipe", env: { ...process.env, DB_FILE: "", POISON_DB: "1" } });
+    expect(r.exitCode).toBe(1);
+    expect(r.stderr.toString() + r.stdout.toString()).toContain("previous DB put back");
+    expect(rows(db)).toEqual(["a", "b"]);
   }, 60000);
   test("refuses a corrupt backup and leaves the DB untouched", async () => {
     const dist = makeDist("1", await freePort());
@@ -171,6 +219,9 @@ describe.skipIf(!win)("install-backup-task.ps1", () => {
       expect(r.out).toContain("-Daily");
       expect(r.out).toContain("D:\\osaka-backup");
     }
+    const t = ps("install-backup-task.ps1", ["-DryRun", "-BackupDir", "D:\\osaka-backup\\"]);
+    expect(t.out).toContain('"D:\\osaka-backup"');
+    expect(t.out).not.toContain('\\"');
     const q = Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", "if (Get-ScheduledTask -TaskName OsakaPanelBackup -ErrorAction SilentlyContinue) { 'EXISTS' } else { 'NONE' }"]);
     expect(q.stdout.toString()).toContain("NONE");
   }, 60000);
@@ -202,12 +253,33 @@ describe.skipIf(!win)("update.ps1 / rollback.ps1", () => {
       expect(r.code, r.out).toBe(0);
       expect(await served(port)).toBe("v1");
       expect(rows(join(dist, "data", "osaka.db"))).toEqual(["a", "pre"]);
-      expect(rows(join(`${dist}.failed`, "data", "osaka.db"))).toEqual(["a", "post", "pre"]);
+      const failed = sibling(dist, ".failed-");
+      expect(failed.length).toBe(1);
+      expect(rows(join(dist, "..", failed[0], "data", "osaka.db"))).toEqual(["a", "post", "pre"]);
       expect(existsSync(`${dist}.prev`)).toBe(false);
     } finally {
       stopPort(port);
     }
   }, 180000);
+  test("relative -New is resolved before leaving the cwd", async () => {
+    const port = await freePort();
+    const dist = makeDist("v1", port);
+    const next = makeDist("v2", port, false);
+    const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(dist, "ops", "update.ps1"), "-New", `..\\${next.split(/[\\/]/).pop()}`, "-NoStart"], { stdout: "pipe", stderr: "pipe", cwd: dist });
+    expect(r.exitCode, r.stdout.toString() + r.stderr.toString()).toBe(0);
+    expect(readFileSync(join(dist, "VERSION"), "utf8")).toBe("v2");
+  }, 120000);
+  test("rollback refuses when DB_FILE is outside the dist folder", async () => {
+    const port = await freePort();
+    const dist = makeDist("v1", port);
+    mkdirSync(`${dist}.prev`);
+    cpSync(join(dist, "ops"), join(`${dist}.prev`, "ops"), { recursive: true });
+    writeFileSync(join(`${dist}.prev`, ".env.local"), `PORT=${port}\r\nDB_FILE=${template}\r\n`);
+    const r = psIn(dist, "rollback.ps1", ["-NoStart"]);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("outside the dist folder");
+    expect(existsSync(join(dist, "VERSION"))).toBe(true);
+  }, 60000);
   test("update fails cleanly on a bad new dist, a missing DB, and a failing backup", async () => {
     const port = await freePort();
     const dist = makeDist("v1", port);

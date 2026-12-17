@@ -13,6 +13,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $script = Join-Path $PSScriptRoot 'backup.ps1'
+if ($BackupDir) { $BackupDir = $BackupDir.TrimEnd('\') } # a trailing \ would escape the closing quote
 $psArgs = "-NoProfile -ExecutionPolicy Bypass -File `"$script`" -Daily"
 if ($BackupDir) { $psArgs += " -BackupDir `"$BackupDir`"" }
 if ($Keep -gt 0) { $psArgs += " -Keep $Keep" }

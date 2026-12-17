@@ -1,6 +1,6 @@
 # Backup, restore, update, rollback
 
-Semua perintah dijalankan di PowerShell, dari folder `dist` (hasil `bun run package`). Script ada di `dist\ops\`.
+Semua perintah dijalankan di PowerShell. Script ada di `dist\ops\` (`dist` = hasil `bun run package`). Backup dan restore boleh dari folder `dist`. **Update dan rollback jalankan dari folder induk `dist`** (`cd ..`), karena PowerShell yang sedang berada di dalam `dist` mengunci folder itu dan rename gagal.
 Kalau PowerShell menolak menjalankan script, awali dengan `powershell -ExecutionPolicy Bypass -File ...` seperti contoh di bawah.
 
 ## Peringatan penting
@@ -17,7 +17,8 @@ powershell -ExecutionPolicy Bypass -File ops\backup.ps1
 ```
 
 - Folder tujuan: `-BackupDir D:\backup-osaka`, atau tulis `BACKUP_DIR=D:\backup-osaka` di `.env.local`. Bila tidak diisi: `data\backups` (satu disk dan satu folder dengan DB, kurang aman; sebaiknya isi dengan folder lain).
-- Jumlah salinan terbaru yang disimpan: `-Keep 14` (default 14) atau `BACKUP_KEEP=14` di `.env.local`. Yang lebih lama dihapus otomatis.
+- Jumlah salinan terbaru yang disimpan: `-Keep 14` (default 14) atau `BACKUP_KEEP=14` di `.env.local`. Yang lebih lama dihapus otomatis. Nilai di bawah 1 ditolak.
+- `.env.local` mengalahkan environment proses (sama seperti `start.cmd`). Path relatif (`DB_FILE`, `BACKUP_DIR`) dihitung dari folder `dist`.
 - `-Daily`: lewati bila backup hari ini sudah ada.
 - Gagal = pesan `BACKUP FAILED` dan kode keluar 1.
 
@@ -50,7 +51,7 @@ powershell -ExecutionPolicy Bypass -File ops\restore.ps1 -Backup D:\backup-osaka
 ```
 
 - Menolak jalan bila panel masih hidup (cek port). Hentikan panel dulu (tutup jendela `start.cmd`), atau tambah `-Force` agar script mematikannya.
-- DB saat ini disimpan dulu sebagai `data\osaka.db.before-restore` (ditimpa tiap restore).
+- DB saat ini disimpan dulu sebagai `data\osaka.db.before-restore-<waktu>` (tidak pernah ditimpa; hapus manual bila sudah tidak perlu). File `osaka.db-journal` sisa panel yang dimatikan paksa diproses SQLite lebih dulu lalu dibuang.
 - File hasil restore dicek dengan `PRAGMA integrity_check`. Bila gagal, DB sebelumnya dikembalikan otomatis.
 - Panel tidak dinyalakan lagi. Jalankan `start.cmd` setelahnya.
 - Uji restore minimal sekali sebelum beta (syarat exit beta).
@@ -58,10 +59,11 @@ powershell -ExecutionPolicy Bypass -File ops\restore.ps1 -Backup D:\backup-osaka
 ## 3. Update ke versi baru
 
 1. Di mesin build: `bun run package` (butuh internet), lalu kompres folder `dist` jadi zip, atau bawa foldernya. Salin ke PC kantor.
-2. Di PC kantor, dari folder `dist` yang sedang dipakai:
+2. Di PC kantor, dari **folder induk** `dist` (bukan dari dalam `dist`):
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File ops\update.ps1 -New C:\Users\...\dist-baru.zip
+cd ..
+powershell -ExecutionPolicy Bypass -File dist\ops\update.ps1 -New C:\Users\...\dist-baru.zip
 ```
 
 `-New` boleh folder atau `.zip`. Script berjalan berurutan:
@@ -72,7 +74,7 @@ powershell -ExecutionPolicy Bypass -File ops\update.ps1 -New C:\Users\...\dist-b
 4. Menyalin `data\` dan `.env.local` lama ke versi baru (disalin, bukan dipindah).
 5. Dist lama jadi `dist.prev`, dist baru menempati `dist`, lalu panel dinyalakan.
 
-Bila ada langkah gagal setelah panel dimatikan, dist lama dikembalikan dan dinyalakan lagi. `-NoStart` = jangan nyalakan panel.
+Bila ada langkah gagal setelah panel dimatikan, dist lama dikembalikan dan dinyalakan lagi. Bila panel baru gagal start, dist baru disimpan sebagai `dist.failed-<waktu>` untuk diperiksa. `-NoStart` = jangan nyalakan panel.
 Migrasi DB jalan otomatis saat panel pertama kali memakai DB, dan hanya maju. Setelah update, cek panel di browser dan coba sync.
 
 Catatan: bila memakai task auto-start yang me-restart panel saat mati, panel yang dimatikan script bisa langsung dinyalakan lagi oleh task itu dan mengunci folder. Bila update gagal karena ini, matikan task itu dulu (Task Scheduler, klik End/Disable), jalankan update, lalu aktifkan lagi.
@@ -82,12 +84,15 @@ Catatan: bila memakai task auto-start yang me-restart panel saat mati, panel yan
 Dipakai bila versi baru bermasalah. Migrasi hanya maju, jadi versi lama tidak boleh memakai DB hasil migrasi baru; rollback mengembalikan **kode dan DB** ke kondisi sebelum update.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File ops\rollback.ps1
+cd ..
+powershell -ExecutionPolicy Bypass -File dist\ops\rollback.ps1
 ```
 
+Rollback menolak jalan bila `DB_FILE` berada di luar folder `dist` (DB itu tidak ikut kembali bersama kode); pakai `restore.ps1` dengan file backup.
+
 1. Mematikan panel.
-2. Dist saat ini jadi `dist.failed`, `dist.prev` kembali jadi `dist` (isi `data\` di dalamnya = DB sebelum update), panel dinyalakan.
-3. Data yang diinput **setelah** update tetap ada di `dist.failed\data` (tidak digabung). Ambil manual bila perlu.
+2. Dist saat ini jadi `dist.failed-<waktu>`, `dist.prev` kembali jadi `dist` (isi `data\` di dalamnya = DB sebelum update), panel dinyalakan.
+3. Data yang diinput **setelah** update tetap ada di `dist.failed-<waktu>\data` (tidak digabung). Ambil manual bila perlu.
 
 Rollback hanya bisa satu langkah (satu `dist.prev`). Update berikutnya menimpa `dist.prev` lama. Bila perlu kembali lebih jauh, pakai file backup dan `restore.ps1`.
 Backup yang dibuat sebelum update juga ada di folder backup (file terbaru sebelum waktu update).

@@ -1,6 +1,6 @@
 <#
  Restore the DB from a backup file. Refuses while the server runs; -Force stops it first.
- Current DB is kept as osaka.db.before-restore. Restored file is verified with PRAGMA integrity_check
+ Current DB is kept as osaka.db.before-restore-<timestamp>. Restored file is verified with PRAGMA integrity_check
  (rolls back automatically if it fails). The server is NOT restarted; start it with start.cmd.
 #>
 param(
@@ -25,16 +25,25 @@ try {
     Stop-Panel $port
   }
 
-  $before = "$db.before-restore"
+  $before = "$db.before-restore-$(Get-Date -Format 'yyyyMMdd-HHmmss')"
   $hadDb = Test-Path -LiteralPath $db
-  if ($hadDb) { Copy-Item -LiteralPath $db -Destination $before -Force }
-  Remove-Item -LiteralPath "$db-wal", "$db-shm" -Force -ErrorAction SilentlyContinue
+  if ($hadDb) {
+    # Let SQLite roll back a hot journal first, so the kept copy is consistent.
+    try { Invoke-DbTool $dist @('recover', $db) | Out-Null } catch { Write-Warning "recover of current DB failed: $($_.Exception.Message)" }
+    Copy-Item -LiteralPath $db -Destination $before -Force
+    if (Test-Path -LiteralPath "$db-journal") { Copy-Item -LiteralPath "$db-journal" -Destination "$before-journal" -Force }
+  }
+  Remove-Item -LiteralPath "$db-wal", "$db-shm", "$db-journal" -Force -ErrorAction SilentlyContinue
   New-Item -ItemType Directory -Force -Path (Split-Path $db) | Out-Null
   Copy-Item -LiteralPath $Backup -Destination $db -Force
 
-  $res = (Invoke-DbTool $dist @('check', $db)) -join ''
+  $res = ''
+  try { $res = (Invoke-DbTool $dist @('check', $db)) -join '' } catch { $res = $_.Exception.Message }
   if ($res -ne 'ok') {
-    if ($hadDb) { Copy-Item -LiteralPath $before -Destination $db -Force }
+    if ($hadDb) {
+      Copy-Item -LiteralPath $before -Destination $db -Force
+      if (Test-Path -LiteralPath "$before-journal") { Copy-Item -LiteralPath "$before-journal" -Destination "$db-journal" -Force }
+    }
     throw "restored DB failed integrity_check ($res); previous DB put back"
   }
   Write-Host "restore ok: $db (previous DB kept as $before). Start the server with start.cmd."

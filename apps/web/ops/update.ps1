@@ -14,6 +14,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 $backupScript = Join-Path $PSScriptRoot 'backup.ps1'
 $dist = (Get-DistRoot $DistDir).TrimEnd('\')
+# Resolve a relative -New before changing cwd.
+if (Test-Path -LiteralPath $New) { $New = (Resolve-Path -LiteralPath $New).Path }
 # We may be running from inside $dist; do not hold it as cwd, or the rename fails.
 Set-Location $env:TEMP
 [Environment]::CurrentDirectory = $env:TEMP
@@ -68,7 +70,8 @@ try {
   $err = $_.Exception.Message
   try {
     if ($swapped) {
-      if (Test-Path -LiteralPath $dist) { Remove-Item -LiteralPath $dist -Recurse -Force }
+      try { Stop-Panel $port } catch {}
+      if (Test-Path -LiteralPath $dist) { Move-Item -LiteralPath $dist -Destination "$dist.failed-$(Get-Date -Format 'yyyyMMdd-HHmmss')" }
       Move-Item -LiteralPath $prev -Destination $dist
     }
     if ($stopped) { Start-Panel $dist $port }

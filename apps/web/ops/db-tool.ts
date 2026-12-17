@@ -1,4 +1,4 @@
-// Run with the bundled runtime: bun.exe ops\db-tool.ts backup <src.db> <dest.db> | check <file.db>
+// Run with the bundled runtime: bun.exe ops\db-tool.ts backup <src.db> <dest.db> | check <file.db> | recover <file.db>
 import { Database } from "bun:sqlite";
 import { existsSync, renameSync, rmSync } from "node:fs";
 
@@ -6,6 +6,18 @@ import { existsSync, renameSync, rmSync } from "node:fs";
 export function integrityCheck(file: string): string {
   if (!existsSync(file)) throw new Error(`file not found: ${file}`);
   const d = new Database(file, { readonly: true });
+  try {
+    const row = d.query("PRAGMA integrity_check").get() as { integrity_check: string };
+    return row.integrity_check;
+  } finally {
+    d.close();
+  }
+}
+
+/** Opens read-write so SQLite rolls back a hot journal (stale -journal after a forced kill), then returns integrity_check. */
+export function recover(file: string): string {
+  if (!existsSync(file)) throw new Error(`file not found: ${file}`);
+  const d = new Database(file, { readwrite: true });
   try {
     const row = d.query("PRAGMA integrity_check").get() as { integrity_check: string };
     return row.integrity_check;
@@ -41,11 +53,11 @@ if (import.meta.main) {
   const [cmd, a, b] = process.argv.slice(2);
   try {
     if (cmd === "backup" && a && b) backup(a, b);
-    else if (cmd === "check" && a) {
-      const res = integrityCheck(a);
+    else if ((cmd === "check" || cmd === "recover") && a) {
+      const res = cmd === "check" ? integrityCheck(a) : recover(a);
       console.log(res);
       if (res !== "ok") process.exit(1);
-    } else throw new Error("usage: db-tool.ts backup <src> <dest> | check <file>");
+    } else throw new Error("usage: db-tool.ts backup <src> <dest> | check <file> | recover <file>");
   } catch (e) {
     console.error(e instanceof Error ? e.message : String(e));
     process.exit(1);

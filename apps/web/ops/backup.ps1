@@ -14,8 +14,9 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 try {
   $dist = Get-DistRoot $DistDir
-  if (-not $BackupDir) { $BackupDir = Get-Setting $dist 'BACKUP_DIR' (Join-Path $dist 'data\backups') }
+  if (-not $BackupDir) { $BackupDir = Get-PathSetting $dist 'BACKUP_DIR' (Join-Path $dist 'data\backups') }
   if ($Keep -le 0) { $Keep = [int](Get-Setting $dist 'BACKUP_KEEP' '14') }
+  if ($Keep -lt 1) { throw "BACKUP_KEEP/-Keep must be at least 1 (got $Keep); 0 would delete every backup" }
   $db = Get-DbFile $dist
   if (-not (Test-Path -LiteralPath $db)) { throw "database not found: $db" }
   New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null

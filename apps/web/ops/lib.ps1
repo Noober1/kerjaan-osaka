@@ -15,17 +15,24 @@ function Read-EnvFile {
   $h
 }
 
-# Precedence: process env, then .env.local, then default.
+# Same precedence as start.cmd: .env.local overrides process env, then default.
+# Relative paths are resolved against the dist folder (start.cmd runs from there).
 function Get-Setting {
   param([string]$Dist, [string]$Name, [string]$Default)
-  $v = [Environment]::GetEnvironmentVariable($Name)
-  if ($v) { return $v }
   $e = Read-EnvFile $Dist
   if ($e.ContainsKey($Name) -and $e[$Name]) { return $e[$Name] }
+  $v = [Environment]::GetEnvironmentVariable($Name)
+  if ($v) { return $v }
   $Default
 }
 
-function Get-DbFile { param([string]$Dist) Get-Setting $Dist 'DB_FILE' (Join-Path $Dist 'data\osaka.db') }
+function Get-PathSetting {
+  param([string]$Dist, [string]$Name, [string]$Default)
+  $p = Get-Setting $Dist $Name $Default
+  if ([System.IO.Path]::IsPathRooted($p)) { $p } else { Join-Path $Dist $p }
+}
+
+function Get-DbFile { param([string]$Dist) Get-PathSetting $Dist 'DB_FILE' (Join-Path $Dist 'data\osaka.db') }
 function Get-Port { param([string]$Dist) [int](Get-Setting $Dist 'PORT' '3000') }
 
 # Bundled runtime in dist, else bun on PATH (dev / tests).
