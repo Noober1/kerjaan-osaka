@@ -54,7 +54,7 @@ function makeDist(version: string, port: number, withDb = true) {
 const sibling = (dist: string, prefix: string) => readdirSync(join(dist, "..")).filter((n) => n.startsWith(`${dist.split(/[\\/]/).pop()}${prefix}`));
 const beforeRestore = (db: string) => readdirSync(join(db, "..")).filter((n) => /^osaka\.db\.before-restore-\d{8}-\d{6}$/.test(n)).map((n) => join(db, "..", n));
 // Kills the whole start.cmd tree (cmd loop + bun + timeout) so nothing keeps the temp dist locked.
-const stopPort = (port: number) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $pp = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)").ParentProcessId; taskkill /F /T /PID $pp 2>&1 | Out-Null; Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }`]);
+const stopPort = (port: number) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $pp = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)").ParentProcessId; if ((Get-CimInstance Win32_Process -Filter "ProcessId=$pp").Name -eq 'cmd.exe') { taskkill /F /T /PID $pp 2>&1 | Out-Null }; Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }`]);
 const served = async (port: number) => (await fetch(`http://127.0.0.1:${port}/`)).text();
 
 beforeAll(async () => {

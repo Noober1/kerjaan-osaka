@@ -47,6 +47,10 @@ try {
 
   Write-Host '2/5 stop server'
   $wasRunning = Test-PortOpen $port
+  # Unconditional: a start.cmd loop sitting in `timeout` has no listener but would restart the old dist.
+  Stop-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue
+  Get-CimInstance Win32_Process -Filter "Name='cmd.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains("$dist\start.cmd") } |
+    ForEach-Object { & taskkill.exe /F /T /PID $_.ProcessId 2>&1 | Out-Null }
   if ($wasRunning) { Stop-Panel $port; $stopped = $true }
 
   Write-Host '3/5 carry over data and .env.local'
