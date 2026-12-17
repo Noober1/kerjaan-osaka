@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
 import type { Site } from "@osaka/linen";
 import { HOUSES } from "./houses";
-import { CDP_PORT, DEFAULT_PROFILE_DIR, connectChrome, scrapeDay, scrapeMonth } from "./scrapeMonth";
+import { CDP_PORT, DEFAULT_PROFILE_DIR, connectChrome, isRealDate, scrapeDay, scrapeMonth } from "./scrapeMonth";
 import { scrapeSyncDay } from "./scrapeSync";
 
 const USAGE = `Pakai:
@@ -53,6 +53,7 @@ function resolveHouse(): number {
 const houseId = resolveHouse();
 const month = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(values.month ?? "");
 const date = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.exec(values.date ?? "")?.[0];
+if (values.date !== undefined && (!date || !isRealDate(date))) fail(`--date bukan tanggal nyata: "${values.date}".`);
 if (!month === !date) fail("Beri tepat satu: --month YYYY-MM atau --date YYYY-MM-DD.");
 if (values.sync && (!date || values.site === undefined)) fail("--sync butuh --site dan --date.");
 const site = values.site as Site | undefined;

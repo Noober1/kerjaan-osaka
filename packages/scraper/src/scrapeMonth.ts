@@ -54,6 +54,12 @@ export function reportUrl(reportId: number): string {
   return `${BASE_URL}report/${reportId}`;
 }
 
+/** Tanggal kalender nyata (tolak 2026-02-31): round-trip lewat Date UTC. */
+export function isRealDate(s: string): boolean {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
 /** Halaman login yang terbaca sebagai hari kosong = data salah diam-diam, jadi gagal keras. */
 export function assertNotLoginPage(html: string, url: string): void {
   if (isLoginPage(html)) throw new Error(`Masih di halaman login setelah buka ${url}. Login manual atau cek MINPAKU_USER/MINPAKU_PASS.`);
@@ -80,7 +86,7 @@ export async function loadHtml(context: BrowserContext, url: string, readySelect
     return html;
   } finally {
     lastLoadAt = Date.now();
-    await page.close();
+    await page.close().catch(() => undefined); // jangan sampai error close menutupi error asli
   }
 }
 

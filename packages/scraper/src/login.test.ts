@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { credentials, isLoginPage, loginIfNeeded } from "./login";
-import { assertNotLoginPage } from "./scrapeMonth";
+import { assertNotLoginPage, isRealDate, loadHtml } from "./scrapeMonth";
 
 describe("login", () => {
   test("isLoginPage mendeteksi field password", () => {
@@ -64,5 +64,83 @@ describe("assertNotLoginPage", () => {
   test("throw untuk halaman login, lolos untuk halaman biasa/kosong", () => {
     expect(() => assertNotLoginPage('<input type="password">', "u")).toThrow(/halaman login/);
     expect(() => assertNotLoginPage("<div></div>", "u")).not.toThrow();
+  });
+});
+
+describe("isRealDate", () => {
+  test("tolak tanggal mustahil, terima yang nyata", () => {
+    expect(isRealDate("2026-02-31")).toBe(false);
+    expect(isRealDate("2026-04-31")).toBe(false);
+    expect(isRealDate("2027-02-29")).toBe(false);
+    expect(isRealDate("2028-02-29")).toBe(true);
+    expect(isRealDate("2026-12-16")).toBe(true);
+  });
+});
+
+describe("loadHtml", () => {
+  const LOGIN = '<form><input type="password"></form>';
+  const OK = '<div class="status-item"></div>';
+  // Page stub: passwordCounts = hasil berurutan locator(password).count(); contents = hasil berurutan content().
+  function ctx(o: { passwordCounts: number[]; contents: string[]; found?: boolean; detached?: boolean }) {
+    const calls = { goto: 0, closed: 0 };
+    const pc = [...o.passwordCounts];
+    const ct = [...o.contents];
+    const loc = (sel: string): any => ({
+      count: async () => (sel.includes("password") ? (pc.shift() ?? 0) : 0),
+      first: () => loc(sel),
+      fill: async () => undefined,
+      click: async () => undefined,
+      waitFor: async () => { if (!o.detached) throw new Error("timeout"); },
+      innerText: async () => "",
+    });
+    const page = {
+      goto: async () => { calls.goto++; },
+      locator: loc,
+      waitForSelector: async () => { if (o.found === false) throw new Error("timeout"); },
+      content: async () => ct.shift() ?? "",
+      waitForLoadState: async () => undefined,
+      close: async () => { calls.closed++; },
+    };
+    return { context: { newPage: async () => page } as any, calls };
+  }
+  const prev = { u: process.env.MINPAKU_USER, p: process.env.MINPAKU_PASS, d: process.env.MINPAKU_DELAY_MS };
+  beforeEach(() => { process.env.MINPAKU_USER = "u"; process.env.MINPAKU_PASS = "p"; process.env.MINPAKU_DELAY_MS = "0"; });
+  afterEach(() => {
+    for (const [k, v] of [["MINPAKU_USER", prev.u], ["MINPAKU_PASS", prev.p], ["MINPAKU_DELAY_MS", prev.d]] as const) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+
+  test("field password -> login -> goto kedua -> html halaman asli", async () => {
+    const { context, calls } = ctx({ passwordCounts: [1, 1], contents: [OK], detached: true });
+    expect(await loadHtml(context, "http://x/", ".status-item")).toBe(OK);
+    expect(calls.goto).toBe(2);
+    expect(calls.closed).toBe(1);
+  });
+  test("tanpa form login: satu goto", async () => {
+    const { context, calls } = ctx({ passwordCounts: [0], contents: [OK] });
+    await loadHtml(context, "http://x/", ".status-item");
+    expect(calls.goto).toBe(1);
+  });
+  test("required=false: selector tak muncul tetap return html", async () => {
+    const { context } = ctx({ passwordCounts: [0], contents: [OK], found: false });
+    expect(await loadHtml(context, "http://x/", ".status-item", false)).toBe(OK);
+  });
+  test("required=true: selector tak muncul -> error", async () => {
+    const { context, calls } = ctx({ passwordCounts: [0], contents: [OK], found: false });
+    await expect(loadHtml(context, "http://x/", ".status-item")).rejects.toThrow("tidak muncul");
+    expect(calls.closed).toBe(1);
+  });
+  test("form terlepas tapi setelah goto ulang masih halaman login: throw", async () => {
+    const { context, calls } = ctx({ passwordCounts: [1, 1], contents: [LOGIN], detached: true });
+    await expect(loadHtml(context, "http://x/", ".status-item", false)).rejects.toThrow("Masih di halaman login");
+    expect(calls.goto).toBe(2);
+    expect(calls.closed).toBe(1);
+  });
+  test("page.close gagal tidak menutupi error asli", async () => {
+    const { context } = ctx({ passwordCounts: [0], contents: [LOGIN] });
+    const page = await context.newPage();
+    page.close = async () => { throw new Error("close boom"); };
+    await expect(loadHtml(context, "http://x/", ".status-item", false)).rejects.toThrow("Masih di halaman login");
   });
 });
