@@ -1,9 +1,11 @@
-import { integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
+import { index, integer, real, sqliteTable, text, unique } from "drizzle-orm/sqlite-core";
 import type { SyncRow } from "@osaka/linen";
 import type { RoomDay } from "@osaka/scraper";
 
 /** Every sync inserts a new row; latest vs previous per (site, date) gives the sync diff. */
-export const syncSnapshots = sqliteTable("sync_snapshots", {
+export const syncSnapshots = sqliteTable(
+  "sync_snapshots",
+  {
   id: integer("id").primaryKey({ autoIncrement: true }),
   site: text("site").notNull(),
   date: text("date").notNull(), // YYYY-MM-DD
@@ -11,7 +13,9 @@ export const syncSnapshots = sqliteTable("sync_snapshots", {
   unassigned: text("unassigned", { mode: "json" }).$type<RoomDay[]>().notNull(),
   duplicates: text("duplicates", { mode: "json" }).$type<RoomDay[]>().notNull(),
   syncedAt: integer("synced_at", { mode: "timestamp" }).notNull().$defaultFn(() => new Date()),
-});
+  },
+  (t) => [index("sync_snapshots_site_date_synced_idx").on(t.site, t.date, t.syncedAt)],
+);
 
 export const overrides = sqliteTable(
   "overrides",

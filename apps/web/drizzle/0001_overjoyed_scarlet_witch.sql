@@ -1,0 +1,1 @@
+CREATE INDEX `sync_snapshots_site_date_synced_idx` ON `sync_snapshots` (`site`,`date`,`synced_at`);
