@@ -50,10 +50,10 @@ Jangan lupa cek berkala bahwa file baru muncul di folder backup.
 powershell -ExecutionPolicy Bypass -File ops\restore.ps1 -Backup D:\backup-osaka\osaka-20261217-120001.db
 ```
 
-- Menolak jalan bila panel masih hidup (cek port). Hentikan panel dulu (tutup jendela `start.cmd`), atau tambah `-Force` agar script mematikannya.
+- Menolak jalan bila panel masih hidup (cek port). Hentikan panel dulu (bila auto-start aktif tidak ada jendela: `Stop-ScheduledTask OsakaControlPanel`; bila manual, tutup jendela `start.cmd`), atau tambah `-Force` agar script mematikannya (task dihentikan dan loop `start.cmd` ikut dimatikan).
 - DB saat ini disimpan dulu sebagai `data\osaka.db.before-restore-<waktu>` (tidak pernah ditimpa; hapus manual bila sudah tidak perlu). File `osaka.db-journal` sisa panel yang dimatikan paksa diproses SQLite lebih dulu lalu dibuang.
 - File hasil restore dicek dengan `PRAGMA integrity_check`. Bila gagal, DB sebelumnya dikembalikan otomatis.
-- Panel tidak dinyalakan lagi. Jalankan `start.cmd` setelahnya.
+- Panel tidak dinyalakan lagi (setelah `-Force`, panel tetap mati karena loop `start.cmd` ikut dimatikan). Nyalakan dengan `Start-ScheduledTask OsakaControlPanel` (auto-start) atau `start.cmd`.
 - Uji restore minimal sekali sebelum beta (syarat exit beta).
 
 ## 3. Update ke versi baru
@@ -77,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File dist\ops\update.ps1 -New C:\Users\...\d
 Bila ada langkah gagal setelah panel dimatikan, dist lama dikembalikan dan dinyalakan lagi. Bila panel baru gagal start, dist baru disimpan sebagai `dist.failed-<waktu>` untuk diperiksa. `-NoStart` = jangan nyalakan panel.
 Migrasi DB jalan otomatis saat panel pertama kali memakai DB, dan hanya maju. Setelah update, cek panel di browser dan coba sync.
 
-Catatan: bila memakai task auto-start yang me-restart panel saat mati, panel yang dimatikan script bisa langsung dinyalakan lagi oleh task itu dan mengunci folder. Bila update gagal karena ini, matikan task itu dulu (Task Scheduler, klik End/Disable), jalankan update, lalu aktifkan lagi.
+Catatan: mematikan panel = `Stop-ScheduledTask OsakaControlPanel` + mematikan loop `cmd.exe` induk + `bun.exe`, jadi loop restart `start.cmd` tidak menyalakan panel lama lagi dan folder tidak terkunci. Menyalakan panel memakai `Start-ScheduledTask` bila task ada, selain itu `conhost --headless` (tanpa jendela).
 
 ## 4. Rollback
 

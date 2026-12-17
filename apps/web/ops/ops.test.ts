@@ -10,6 +10,7 @@ const opsDir = import.meta.dirname;
 const root = mkdtempSync(join(tmpdir(), "osaka-ops-"));
 const template = join(root, "template.db");
 const win = process.platform === "win32";
+process.env.OSAKA_TASK_NAME = "OsakaControlPanelTest-nonexistent";
 const ps = (name: string, args: string[]) => {
   const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(opsDir, name), ...args], { stdout: "pipe", stderr: "pipe" });
   return { code: r.exitCode, out: r.stdout.toString() + r.stderr.toString() };
@@ -36,7 +37,7 @@ function addRow(db: string, v: string) {
   d.query("INSERT INTO ops_marker (v) VALUES (?)").run(v);
   d.close();
 }
-/** Fake dist: real-migration DB, ops copy, start.cmd that serves "version" over HTTP. */
+/** Fake dist: real-migration DB, ops copy, start.cmd (same :loop shape as the real one) that serves "version" over HTTP. */
 function makeDist(version: string, port: number, withDb = true) {
   const dist = join(root, `dist${++n}`);
   mkdirSync(join(dist, "apps", "web"), { recursive: true });
@@ -46,13 +47,14 @@ function makeDist(version: string, port: number, withDb = true) {
   writeFileSync(join(dist, "VERSION"), version);
   writeFileSync(join(dist, ".env.local"), `PORT=${port}\r\n`);
   writeFileSync(join(dist, "fake-server.ts"), `import { readFileSync } from "node:fs";\nconst v = readFileSync("VERSION", "utf8");\nBun.serve({ port: ${port}, fetch: () => new Response(v) });\n`);
-  writeFileSync(join(dist, "start.cmd"), ["@echo off", "cd /d %~dp0", "bun fake-server.ts", ""].join("\r\n"));
+  writeFileSync(join(dist, "start.cmd"), ["@echo off", "cd /d %~dp0", ":loop", "bun fake-server.ts", "timeout /t 60 /nobreak >nul", "goto loop", ""].join("\r\n"));
   if (withDb) cpSync(template, join(dist, "data", "osaka.db"));
   return dist;
 }
 const sibling = (dist: string, prefix: string) => readdirSync(join(dist, "..")).filter((n) => n.startsWith(`${dist.split(/[\\/]/).pop()}${prefix}`));
 const beforeRestore = (db: string) => readdirSync(join(db, "..")).filter((n) => /^osaka\.db\.before-restore-\d{8}-\d{6}$/.test(n)).map((n) => join(db, "..", n));
-const stopPort = (port: number) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force }`]);
+// Kills the whole start.cmd tree (cmd loop + bun + timeout) so nothing keeps the temp dist locked.
+const stopPort = (port: number) => Bun.spawnSync(["powershell.exe", "-NoProfile", "-Command", `Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $pp = (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)").ParentProcessId; if ((Get-CimInstance Win32_Process -Filter "ProcessId=$pp").Name -eq 'cmd.exe') { taskkill /F /T /PID $pp 2>&1 | Out-Null }; Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }`]);
 const served = async (port: number) => (await fetch(`http://127.0.0.1:${port}/`)).text();
 
 beforeAll(async () => {
@@ -123,6 +125,7 @@ describe.skipIf(!win)("backup.ps1", () => {
     expect(r.out).toContain("at least 1");
     expect(readdirSync(bdir).length).toBe(1);
   }, 60000);
+  // start.cmd pins relative DB_FILE to dist (see start-cmd.test.ts), so ops resolving against dist matches the server.
   test("relative DB_FILE and BACKUP_DIR resolve against the dist folder", async () => {
     const dist = makeDist("1", await freePort());
     cpSync(join(dist, "data", "osaka.db"), join(dist, "data", "alt.db"));

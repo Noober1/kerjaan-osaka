@@ -5,7 +5,10 @@ import type { DayCount } from "@osaka/scraper";
 export interface DayLoad {
   date: IsoDate;
   site: Site;
-  /** Jumlah kamar dibersihkan (sudah termasuk booking unassigned, seperti header 月). */
+  /**
+   * Jumlah kamar dibersihkan, SUDAH termasuk booking unassigned (seperti header 月).
+   * Beda dengan DailyReport.rooms yang mengecualikan unassigned; sama dengan MonthlyReport.totalRooms.
+   */
   rooms: number;
   /** true = data hari jauh, masih bisa berubah. */
   estimated: boolean;

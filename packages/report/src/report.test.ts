@@ -37,6 +37,7 @@ describe("dailyReport", () => {
     const t = formatDaily(dailyReport("kuromon", "2026-12-15", rows, "2026-12-16", { version: "ver12-13", syncedAt: "16:15" }));
     expect(t).toContain("catatan: duplikat\t502");
     expect(t).toContain("catatan: tanpa nomor kamar\t1");
+    expect(t).toContain("total termasuk tanpa nomor\t4");
     expect(t).toContain("sumber\tver12-13 16:15");
   });
 });
@@ -72,6 +73,9 @@ describe("monthlyReport", () => {
     { site: "shinsaibashi", vendor: "ICROSS", orderDate: "2026-12-01", deliveryDate: "2026-12-03", items: { bathTowel: 99 } },
     { site: "kuromon", vendor: "ICROSS", orderDate: "2026-11-30", deliveryDate: "2026-12-02", items: { bathTowel: 99 } },
   ];
+  test("tanggal duplikat pada counts ditolak", () => {
+    expect(() => monthlyReport("kuromon", 2026, 12, [{ tanggal: "2026-12-01", jumlahKamar: 1 }, { tanggal: "2026-12-01", jumlahKamar: 2 }])).toThrow("duplikat");
+  });
   test("total, rata-rata, puncak; hari tanpa data tidak dihitung nol", () => {
     const r = monthlyReport("kuromon", 2026, 12, counts, orders);
     expect(r).toMatchObject({ totalRooms: 14, daysWithData: 3, peak: { date: "2026-12-02", rooms: 10 } });

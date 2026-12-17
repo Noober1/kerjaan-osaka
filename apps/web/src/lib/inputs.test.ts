@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { HIKARI, ICROSS } from "@osaka/linen";
-import { bufferForVendor, isRealIsoDate, mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, syncMessage, tabFromReferer } from "./inputs";
-import { buildOrder, overrideView, planOrder } from "./pipeline";
+import { bufferForVendor, isRealIsoDate, mergeBuffer, parseBufferInput, parseHolidayInput, parseOverrideInput, parseRowId, parseSiteDate, keepInputParams, syncMessage, tabFromReferer } from "./inputs";
+import { applyOverrides, createOverride } from "@osaka/linen";
+import { buildOrder, mergeUnassigned, overrideView, planOrder } from "./pipeline";
 
 const form = (o: Record<string, string>) => (k: string) => o[k] ?? "";
 const base = { site: "shinsaibashi" as const, date: "2026-12-25", room: "801" };
@@ -157,5 +158,27 @@ describe("syncMessage", () => {
     expect(syncMessage(3, 2, ["kamar 503 2026-12-16: x", "kamar 504 2026-12-16: y"])).toBe(
       "Sync selesai (3 hari, 2 lokasi). Peringatan: kamar 503 2026-12-16: x; kamar 504 2026-12-16: y",
     );
+  });
+});
+
+describe("keepInputParams", () => {
+  test("keeps only stock.* and bag.* params", () => {
+    expect(keepInputParams("http://x/?tab=kuromon&stock.bathTowel=5&bag.a=1&orderDate=2026-12-17")).toEqual({ "stock.bathTowel": "5", "bag.a": "1" });
+  });
+  test("null or garbage referer -> empty", () => {
+    expect(keepInputParams(null)).toEqual({});
+    expect(keepInputParams("not a url")).toEqual({});
+  });
+});
+
+describe("override on a manual (unassigned) room", () => {
+  test("is not stale when original comes from the merged rows", () => {
+    const sync = [{ site: "shinsaibashi" as const, date: "2026-12-25" as const, room: "802", guests: 1, nights: 1 }];
+    const manual = [{ site: "shinsaibashi" as const, date: "2026-12-25" as const, room: "801", type: null, guests: 2, nights: 2 }];
+    const merged = mergeUnassigned(sync, manual).rows;
+    const o = createOverride(merged, { site: "shinsaibashi", date: "2026-12-25", room: "801", guests: 3 });
+    expect(o.original).toEqual({ guests: 2, nights: 2 });
+    expect(applyOverrides(merged, [o]).find((r) => r.room === "801")?.stale).toBe(false);
+    expect(createOverride(sync, { site: "shinsaibashi", date: "2026-12-25", room: "801", guests: 3 }).original).toBeNull();
   });
 });

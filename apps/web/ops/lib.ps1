@@ -47,24 +47,42 @@ function Get-BunExe {
 
 function Test-PortOpen {
   param([int]$Port)
-  $c = New-Object System.Net.Sockets.TcpClient
-  try { $c.Connect('127.0.0.1', $Port); $true } catch { $false } finally { $c.Close() }
+  # Any local address: the server may bind HOSTNAME other than 127.0.0.1.
+  [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
 }
 
-# Kills whatever listens on the panel port, waits for the port to close.
+# Env override lets tests point at a nonexistent task so a real installed task is never touched.
+$script:TaskName = if ($env:OSAKA_TASK_NAME) { $env:OSAKA_TASK_NAME } else { 'OsakaControlPanel' }
+
+# Stops the autostart task, kills the start.cmd loop (the DIRECT cmd.exe parent of the port owner, whole tree), then the port owner.
+# Killing only bun would let the loop restart it after 60 s and keep dist locked.
+# Only the direct parent and only if it is cmd.exe: walking further could follow a reused PID into an unrelated tree.
+# The headless conhost exits when its cmd client dies; Stop-ScheduledTask ends the task's own conhost.
 function Stop-Panel {
   param([int]$Port)
-  $conns = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue
-  foreach ($c in $conns) { Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue }
+  Stop-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue
+  $conns = @(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
+  foreach ($c in $conns) {
+    $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($c.OwningProcess)" -ErrorAction SilentlyContinue
+    if ($p -and $p.ParentProcessId) {
+      $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)" -ErrorAction SilentlyContinue
+      if ($parent -and $parent.Name -eq 'cmd.exe') { & taskkill.exe /F /T /PID $parent.ProcessId 2>&1 | Out-Null }
+    }
+    Stop-Process -Id $c.OwningProcess -Force -ErrorAction SilentlyContinue
+  }
   for ($i = 0; $i -lt 20; $i++) { if (-not (Test-PortOpen $Port)) { return }; Start-Sleep -Milliseconds 500 }
   throw "port $Port still open after stopping the server"
 }
 
 function Start-Panel {
   param([string]$Dist, [int]$Port)
-  Start-Process -FilePath cmd.exe -ArgumentList '/c', '.\start.cmd' -WorkingDirectory $Dist -WindowStyle Minimized | Out-Null
+  if (Get-ScheduledTask -TaskName $script:TaskName -ErrorAction SilentlyContinue) {
+    Start-ScheduledTask -TaskName $script:TaskName
+  } else {
+    Start-Process -FilePath conhost.exe -ArgumentList '--headless', 'cmd.exe', '/c', '.\start.cmd' -WorkingDirectory $Dist -WindowStyle Hidden | Out-Null
+  }
   for ($i = 0; $i -lt 60; $i++) { if (Test-PortOpen $Port) { return }; Start-Sleep -Milliseconds 500 }
-  throw "server did not open port $Port within 30 s (check start.cmd by hand)"
+  throw "server did not open port $Port within 30 s of starting it (check start.cmd by hand)"
 }
 
 # Runs ops\db-tool.ts with the bundled runtime; throws on non-zero exit.

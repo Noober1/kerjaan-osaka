@@ -20,6 +20,7 @@ export interface MonthlyReport {
   missingDays: IsoDate[];
   /** Jumlah hari yang punya data. */
   daysWithData: number;
+  /** Total kamar dari header 月 per hari: SUDAH termasuk unassigned (sama dengan DayLoad.rooms; beda dengan DailyReport.rooms). */
   totalRooms: number;
   /** null kalau tidak ada data. */
   averagePerDay: number | null;
@@ -50,7 +51,11 @@ export function monthlyReport(
   source: DataSource = {},
 ): MonthlyReport {
   const days = monthDays(year, month);
-  const byDate = new Map(counts.map((c) => [c.tanggal, c.jumlahKamar]));
+  const byDate = new Map<IsoDate, number>();
+  for (const c of counts) {
+    if (byDate.has(c.tanggal)) throw new Error(`Tanggal duplikat pada counts: ${c.tanggal}`);
+    byDate.set(c.tanggal, c.jumlahKamar);
+  }
   const missingDays = days.filter((d) => !byDate.has(d));
   const known = days.filter((d) => byDate.has(d)).map((d) => ({ date: d, rooms: byDate.get(d)! }));
   const totalRooms = known.reduce((n, k) => n + k.rooms, 0);

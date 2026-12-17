@@ -59,6 +59,14 @@ export function planShifts(
 ): DayPlan[] {
   const names = new Set(staff.map((s) => s.name));
   if (names.size !== staff.length) throw new Error("Nama staf harus unik");
+  const loadKeys = new Set<string>();
+  for (const l of loads) {
+    const k = `${l.date}|${l.site}`;
+    if (loadKeys.has(k)) throw new Error(`Beban duplikat untuk ${k}`);
+    loadKeys.add(k);
+  }
+  const orphans = overrides.map((o) => `${o.date}|${o.site}`).filter((k) => !loadKeys.has(k));
+  if (orphans.length) throw new Error(`Override tanpa beban pada tanggal+lokasi: ${[...new Set(orphans)].join(", ")}`);
   const count = new Map<string, number>(staff.map((s) => [s.name, 0]));
   const dates = [...new Set(loads.map((l) => l.date))].sort();
   const plans: DayPlan[] = [];
