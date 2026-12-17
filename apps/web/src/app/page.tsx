@@ -45,11 +45,12 @@ function Notice({ tone, title, children }: { tone: Tone; title?: string; childre
   );
 }
 
-function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={`grid gap-1.5 ${className ?? ""}`}>
-      <Label className="flex-col items-stretch gap-1.5"><span className="text-xs text-muted-foreground">{label}</span>{children}</Label>
-    </div>
+    <Label className="flex-col items-stretch gap-1.5 font-normal">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </Label>
   );
 }
 

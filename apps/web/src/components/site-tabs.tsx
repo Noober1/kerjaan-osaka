@@ -32,7 +32,7 @@ export function SiteTabs({ initial, tabs }: { initial: string; tabs: { id: strin
     url.searchParams.set("tab", v);
     history.replaceState(null, "", url);
   }
-  // Mirror typed stock/bag values into the URL so action redirects (which read the Referer) keep them.
+  // Mirror typed stock/bag values into the URL so the server redirect helper (data PR) can read them from the Referer.
   function mirror(e: React.FormEvent<HTMLDivElement>) {
     const el = e.target as HTMLInputElement;
     if (!/^(stock|bag)\./.test(el.name ?? "")) return;
