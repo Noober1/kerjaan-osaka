@@ -17,7 +17,7 @@ powershell -ExecutionPolicy Bypass -File ops\backup.ps1
 ```
 
 - Folder tujuan: `-BackupDir D:\backup-osaka`, atau tulis `BACKUP_DIR=D:\backup-osaka` di `.env.local`. Bila tidak diisi: `data\backups` (satu disk dan satu folder dengan DB, kurang aman; sebaiknya isi dengan folder lain).
-- Jumlah salinan terbaru yang disimpan: `-Keep 14` (default 14) atau `BACKUP_KEEP=14` di `.env.local`. Yang lebih lama dihapus otomatis. Nilai di bawah 1 ditolak.
+- Jumlah salinan terbaru yang disimpan: `-Keep 14` (default 14) atau `BACKUP_KEEP=14` di `.env.local`. Yang lebih lama dihapus otomatis. `BACKUP_KEEP` di bawah 1 ditolak; `-Keep 0` (atau tanpa `-Keep`) berarti pakai `BACKUP_KEEP`/default 14.
 - `.env.local` mengalahkan environment proses (sama seperti `start.cmd`). Path relatif (`DB_FILE`, `BACKUP_DIR`) dihitung dari folder `dist`.
 - `-Daily`: lewati bila backup hari ini sudah ada.
 - Gagal = pesan `BACKUP FAILED` dan kode keluar 1.
@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File dist\ops\update.ps1 -New C:\Users\...\d
 `-New` boleh folder atau `.zip`. Script berjalan berurutan:
 
 1. Menyiapkan versi baru di `dist.new` (cek `start.cmd` dan `server.js` ada).
-2. Backup DB (gagal = update dibatalkan, belum ada yang berubah).
+2. Backup DB ke `BACKUP_DIR` (env atau `.env.local`; `update.ps1` tidak punya `-BackupDir`). Gagal = update dibatalkan, belum ada yang berubah.
 3. Mematikan panel.
 4. Menyalin `data\` dan `.env.local` lama ke versi baru (disalin, bukan dipindah).
 5. Dist lama jadi `dist.prev`, dist baru menempati `dist`, lalu panel dinyalakan.
