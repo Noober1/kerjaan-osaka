@@ -1,6 +1,7 @@
 // Builds dist/: Next standalone server + static assets + migrations + bun runtime + start.cmd.
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { START_CMD } from "./start-cmd";
 
 const web = resolve(import.meta.dirname, "..");
 const out = join(web, "dist");
@@ -38,19 +39,7 @@ const install = Bun.spawnSync(["bun", "install", "--production", "--linker", "ho
 if (install.exitCode !== 0) process.exit(install.exitCode ?? 1);
 cpSync(process.execPath, join(out, process.platform === "win32" ? "bun.exe" : "bun")); // no Bun install needed on target
 
-mkdirSync(join(out, "data"), { recursive: true });
-writeFileSync(
-  join(out, "start.cmd"),
-  [
-    "@echo off",
-    "cd /d %~dp0",
-    "if not defined PORT set PORT=3000",
-    "if not defined HOSTNAME set HOSTNAME=127.0.0.1",
-    "if not defined DB_FILE set DB_FILE=%~dp0data\\osaka.db",
-    "if not defined MIGRATIONS_DIR set MIGRATIONS_DIR=%~dp0apps\\web\\drizzle",
-    "if exist .env.local for /f \"usebackq tokens=1* delims==\" %%a in (\".env.local\") do set \"%%a=%%b\"",
-    "bun.exe --bun apps\\web\\server.js",
-    "",
-  ].join("\r\n"),
-);
+mkdirSync(join(out, "data", "logs"), { recursive: true });
+cpSync(join(web, "ops"), join(out, "ops"), { recursive: true }); // operator scripts (autostart, backup, update)
+writeFileSync(join(out, "start.cmd"), START_CMD);
 console.log(`dist ready: ${out}`);
