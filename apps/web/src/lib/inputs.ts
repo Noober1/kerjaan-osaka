@@ -143,3 +143,9 @@ export function parseHolidayInput(vendor: string, date: string, vendors: readonl
   if (!isRealIsoDate(date)) throw new Error("Tanggal libur tidak valid.");
   return { vendor, date };
 }
+
+/** Pesan sukses sync; peringatan scraper (detail kamar tak terbaca) ditempel supaya tidak diam-diam hilang. */
+export function syncMessage(days: number, sites: number, warnings: readonly string[]): string {
+  const base = `Sync selesai (${days} hari, ${sites} lokasi).`;
+  return warnings.length ? `${base} Peringatan: ${warnings.join("; ")}` : base;
+}
