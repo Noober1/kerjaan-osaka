@@ -52,6 +52,14 @@ describe("planShifts", () => {
     expect(shortageDays(p).length).toBe(2); // 12-21: B libur, hanya A untuk butuh 2
   });
 
+  test("tolak beban duplikat date+site", () => {
+    expect(() => planShifts([...loads, loads[0]!], [a, b], S)).toThrow("duplikat");
+  });
+
+  test("tolak override tanpa beban yang cocok", () => {
+    expect(() => planShifts(loads, [a, b], S, [{ date: "2026-12-25", site: "kuromon", delta: 1 }])).toThrow("2026-12-25|kuromon");
+  });
+
   test("multiSite boleh double lokasi", () => {
     const p = planShifts(loads, [{ ...a, multiSite: true }], S);
     expect(p.find((x) => x.date === "2026-12-20" && x.site === "kuromon")!.assigned).toEqual(["A"]);
@@ -111,7 +119,6 @@ describe("edge cases", () => {
     const [p] = planShifts(one("kuromon", 5), [a], S, [
       { date: day, site: "kuromon", delta: 1 },
       { date: day, site: "kuromon", delta: 2 },
-      { date: day, site: "shinsaibashi", delta: 9 },
     ]);
     expect(p).toMatchObject({ suggested: 1, override: 3, required: 4 });
   });
