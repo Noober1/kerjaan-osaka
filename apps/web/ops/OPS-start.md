@@ -13,7 +13,7 @@ Jalankan PowerShell sebagai user yang akan login (tidak perlu admin):
 ```powershell
 cd dist\ops
 powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1 -WhatIf   # dry-run, tidak mengubah apa pun
-powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1           # daftarkan task "OsakaControlPanel"
+powershell -ExecutionPolicy Bypass -File .\install-autostart.ps1           # daftarkan task "OsakaControlPanel" (jangan ganti nama; script ops hanya mengenal nama ini atau env OSAKA_TASK_NAME)
 Start-ScheduledTask -TaskName OsakaControlPanel   # opsional, start sekarang
 ```
 Task: trigger saat logon user ini, tanpa batas waktu, dijalankan lewat `conhost.exe --headless` (tanpa jendela). Restart bila server mati ditangani loop di `start.cmd` (tunggu 60 detik, lalu jalan lagi), bukan oleh Task Scheduler (setting restart-on-failure ada tapi tidak diandalkan).

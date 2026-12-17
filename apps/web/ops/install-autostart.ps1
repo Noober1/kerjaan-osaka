@@ -1,5 +1,6 @@
 # Registers a Task Scheduler task that runs dist\start.cmd at logon of the current user.
 # Usage: powershell -ExecutionPolicy Bypass -File install-autostart.ps1 [-WhatIf]
+# Keep the default TaskName: lib.ps1 (update/rollback/restore) only stops 'OsakaControlPanel' or $env:OSAKA_TASK_NAME.
 # -WhatIf prints the exact call and changes nothing.
 [CmdletBinding(SupportsShouldProcess)]
 param(
