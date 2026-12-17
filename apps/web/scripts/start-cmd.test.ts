@@ -30,3 +30,20 @@ test.skipIf(process.platform !== "win32")("rotation block works in a path with s
   expect(existsSync(join(dir, "data", "logs", "server.log"))).toBe(false);
   expect(readFileSync(join(dir, "data", "logs", "server.log.1")).length).toBe(5242881);
 });
+
+test("relative DB_FILE and MIGRATIONS_DIR are made absolute after .env.local loading", () => {
+  const at = (s: string) => START_CMD_LINES.findIndex((l) => l.includes(s));
+  expect(at("set \"DB_FILE=%%~fP\"")).toBeGreaterThan(at(".env.local"));
+  expect(at("set \"MIGRATIONS_DIR=%%~fP\"")).toBeGreaterThan(at(".env.local"));
+  expect(at("defined DB_FILE for")).toBeGreaterThan(-1);
+  expect(at("defined MIGRATIONS_DIR for")).toBeGreaterThan(-1);
+});
+
+test.skipIf(process.platform !== "win32")("relative DB_FILE resolves to the dist folder, not elsewhere", () => {
+  const dir = mkdtempSync(join(tmpdir(), "osaka abs "));
+  const lines = START_CMD_LINES.filter((l) => l.includes("%%~fP"));
+  writeFileSync(join(dir, "abs.cmd"), ["@echo off", `cd /d "${dir}"`, "set DB_FILE=data\\osaka.db", "set MIGRATIONS_DIR=apps\\web\\drizzle", ...lines, "echo %DB_FILE%", "echo %MIGRATIONS_DIR%", ""].join("\r\n"));
+  const out = Bun.spawnSync(["cmd.exe", "/c", join(dir, "abs.cmd")], { cwd: tmpdir() }).stdout.toString().trim().split(/\r?\n/);
+  expect(out[0].toLowerCase()).toBe(join(dir, "data", "osaka.db").toLowerCase());
+  expect(out[1].toLowerCase()).toBe(join(dir, "apps", "web", "drizzle").toLowerCase());
+});
