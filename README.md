@@ -6,6 +6,7 @@ Monorepo untuk semua pekerjaan Osaka: pemesanan linen, shift kerja, laporan.
 - `packages/linen`: kalkulasi kebutuhan pemesanan linen. Spec: `packages/linen/SPEC.md`
 - `packages/shift`: jadwal shift
 - `packages/report`: laporan
+- `packages/scraper`: scraper minpakuIN (baca saja, lokal)
 - `apps/web`: panel kontrol (Next.js), jalan di PC kantor. Lihat `apps/web/README.md`
 
 ## Stack
@@ -18,6 +19,8 @@ Monorepo untuk semua pekerjaan Osaka: pemesanan linen, shift kerja, laporan.
 - `bun install`
 - `bun test`
 - `bun run typecheck`
+- `bun run scrape`: jalankan scraper (`packages/scraper/src/cli.ts`)
+- `bun run order`: hitung order dari CLI (`packages/scraper/src/orderCli.ts`)
 
 ## Catatan
 Logika bisnis (jadwal vendor, pemakaian per kamar, order) ditulis sebagai TypeScript murni di `packages/*` dengan unit test.

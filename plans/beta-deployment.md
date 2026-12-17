@@ -49,3 +49,8 @@ Tugas rinci: TASKS.md bagian "Deployment beta".
 - Log server/sync bisa dibaca user/dev setelah error.
 - Panduan user ada dan user beta bisa sync + pesan tanpa bantuan.
 - Tidak ada bug terbuka berat (data hilang, angka order salah).
+
+## Temuan review 2026-12-17 yang butuh keputusan user
+- Pengali jendela panjang (`LONG_WINDOW_DAYS` di `packages/linen/src/order.ts:106`) hanya melihat `stockDays.length`, jadi Hikari tidak pernah kena, bahkan untuk order akhir tahun dengan 9 `orderDays`. Perlu keputusan bisnis: rentang mana yang diukur (`stockDays`, `orderDays`, atau total) dan tambah test Hikari akhir tahun.
+- Mayor TypeScript tidak sama: root `^5` (5.9.3) vs `apps/web` `^7.0.2`. Samakan nanti.
+- Auto-start berjalan saat logon, bukan saat boot (PC harus login dulu).
