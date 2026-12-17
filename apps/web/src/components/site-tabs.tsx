@@ -15,6 +15,7 @@ export function SiteTabs({ initial, tabs }: { initial: string; tabs: { id: strin
     const url = new URL(location.href);
     const wanted = url.searchParams.get("tab") ?? sessionStorage.getItem(KEY);
     if (wanted && tabs.some((t) => t.id === wanted)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- URL/sessionStorage exist only after mount (SSR-safe), so state cannot be derived during render
       if (wanted !== active) setActive(wanted);
       // actions redirect using the Referer's ?tab=, so the address bar must carry it
       if (url.searchParams.get("tab") !== wanted) {
@@ -22,7 +23,7 @@ export function SiteTabs({ initial, tabs }: { initial: string; tabs: { id: strin
         history.replaceState(null, "", url);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only: reads URL/sessionStorage once; deps (active, tabs) would re-run and fight user tab changes
   }, []);
   function change(v: string) {
     setActive(v);
@@ -31,7 +32,17 @@ export function SiteTabs({ initial, tabs }: { initial: string; tabs: { id: strin
     url.searchParams.set("tab", v);
     history.replaceState(null, "", url);
   }
+  // Mirror typed stock/bag values into the URL so the server redirect helper (data PR) can read them from the Referer.
+  function mirror(e: React.FormEvent<HTMLDivElement>) {
+    const el = e.target as HTMLInputElement;
+    if (!/^(stock|bag)\./.test(el.name ?? "")) return;
+    const url = new URL(location.href);
+    if (el.value === "") url.searchParams.delete(el.name);
+    else url.searchParams.set(el.name, el.value);
+    history.replaceState(null, "", url);
+  }
   return (
+    <div onInput={mirror}>
     <Tabs value={active} onValueChange={change}>
       <input type="hidden" name="tab" value={active} />
       <TabsList className="mb-3">
@@ -41,5 +52,6 @@ export function SiteTabs({ initial, tabs }: { initial: string; tabs: { id: strin
         <TabsContent key={t.id} value={t.id} forceMount className="data-[state=inactive]:hidden">{t.content}</TabsContent>
       ))}
     </Tabs>
+    </div>
   );
 }

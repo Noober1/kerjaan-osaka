@@ -45,12 +45,12 @@ function Notice({ tone, title, children }: { tone: Tone; title?: string; childre
   );
 }
 
-function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className={`grid gap-1.5 ${className ?? ""}`}>
-      <Label className="text-xs text-muted-foreground">{label}</Label>
+    <Label className="flex-col items-stretch gap-1.5 font-normal">
+      <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
-    </div>
+    </Label>
   );
 }
 
@@ -101,7 +101,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
       <form method="get" className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle>Tanggal 発注</CardTitle>
+            <CardTitle role="heading" aria-level={2}>Tanggal 発注</CardTitle>
             <CardDescription>Pilih tanggal pemesanan, lalu klik Hitung (juga setelah mengisi stok / kantong).</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -145,7 +145,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Par
 
       <Card>
         <CardHeader>
-          <CardTitle>Hari libur vendor</CardTitle>
+          <CardTitle role="heading" aria-level={2}>Hari libur vendor</CardTitle>
           <CardDescription>Tanggal tutup vendor, dipakai untuk menghitung jendela 納品.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -213,7 +213,7 @@ function SiteSection({ site, orderDate, plan, data, q }: { site: Site; orderDate
   } catch (e) {
     return (
       <Card>
-        <CardHeader><CardTitle className="capitalize">{site}</CardTitle></CardHeader>
+        <CardHeader><CardTitle role="heading" aria-level={2} className="capitalize">{site}</CardTitle></CardHeader>
         <CardContent><Notice tone="error">{e instanceof Error ? e.message : String(e)}</Notice></CardContent>
       </Card>
     );
@@ -230,7 +230,7 @@ function SiteSection({ site, orderDate, plan, data, q }: { site: Site; orderDate
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="text-xl capitalize">{site}</CardTitle>
+          <CardTitle role="heading" aria-level={2} className="text-xl capitalize">{site}</CardTitle>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>Sync: {sync.syncedAt ? fmtTime(sync.syncedAt) : "belum pernah"}</span>
             <Badge variant="outline" className="text-emerald-700 dark:text-emerald-400">+{diff.added.length}</Badge>
@@ -357,7 +357,7 @@ function VendorOrder({ site, vendor: v, plan, data, merged, q }: { site: Site; v
                   <TableCell className="hidden text-right tabular-nums sm:table-cell">{l.orderNeed}</TableCell>
                   <TableCell className="hidden text-right tabular-nums sm:table-cell">{l.totalNeed}</TableCell>
                   <TableCell className="text-right">
-                    <Input type="number" min="0" name={`stock.${site}.${l.item}`} placeholder={`kosong = ${l.stockNeed}`} defaultValue={q[`stock.${site}.${l.item}`]} className="ml-auto h-8 w-32 text-right sm:w-40" />
+                    <Input type="number" min="0" name={`stock.${site}.${l.item}`} aria-label={`Stok ${items[i].excelName} ${site}`} placeholder={`kosong = ${l.stockNeed}`} defaultValue={q[`stock.${site}.${l.item}`]} className="ml-auto h-8 w-32 text-right sm:w-40" />
                   </TableCell>
                   <TableCell className="bg-primary/10 text-right text-base font-bold tabular-nums text-primary">{l.order}</TableCell>
                 </TableRow>
@@ -366,7 +366,7 @@ function VendorOrder({ site, vendor: v, plan, data, merged, q }: { site: Site; v
                 <TableCell className="font-medium">{result.form.at(-1)!.excelName}</TableCell>
                 <TableCell colSpan={4} className="hidden text-right text-muted-foreground sm:table-cell">input manual</TableCell>
                                 <TableCell className="text-right">
-                  <Input type="number" min="0" name={`bag.${site}.${v.name}`} defaultValue={q[`bag.${site}.${v.name}`]} className="ml-auto h-8 w-32 text-right sm:w-40" />
+                  <Input type="number" min="0" name={`bag.${site}.${v.name}`} aria-label={`Kantong ${v.name} ${site}`} defaultValue={q[`bag.${site}.${v.name}`]} className="ml-auto h-8 w-32 text-right sm:w-40" />
                 </TableCell>
               </TableRow>
             </TableBody>

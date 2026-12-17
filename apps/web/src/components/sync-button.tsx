@@ -15,8 +15,10 @@ export function SyncButton({ total }: { total: number }) {
     if (!pending) return;
     const start = Date.now();
     let alive = true;
+    /* eslint-disable react-hooks/set-state-in-effect -- reset per-run counters when a new sync starts (pending flips true) */
     setElapsed(0);
     setDone(0);
+    /* eslint-enable react-hooks/set-state-in-effect */
     const timer = setInterval(async () => {
       setElapsed(Math.floor((Date.now() - start) / 1000));
       try {
@@ -41,11 +43,11 @@ export function SyncButton({ total }: { total: number }) {
         {pending ? `Sync berjalan… ${elapsed}s` : "Sync data"}
       </Button>
       {pending && (
-        <div className="w-full min-w-56 space-y-1" role="status">
+        <div className="w-full min-w-56 space-y-1">
           <div className="h-2 overflow-hidden rounded-full bg-muted">
             <div className="h-full bg-primary transition-all" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
           </div>
-          <p className="text-xs text-muted-foreground sm:text-right">{done}/{total} hari (±17 detik per hari, jangan tutup halaman)</p>
+          <p role="status" className="text-xs text-muted-foreground sm:text-right">{done}/{total} hari (±17 detik per hari, jangan tutup halaman)</p>
         </div>
       )}
     </div>
