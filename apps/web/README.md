@@ -7,7 +7,7 @@ Next.js panel, jalan lokal di PC kantor dengan SQLite (bun:sqlite). Wajib dijala
 2. Di `apps/web`: `cp .env.example .env.local`, isi `PANEL_PASSWORD`. Untuk "Sync data" isi juga `MINPAKU_USER`, `MINPAKU_PASS`, `MINPAKU_HEADLESS=1` (lihat `.env.example`).
 3. `bun run dev` (atau `bun run build && bun run start`). DB dibuat otomatis di `data/osaka.db` dan migrasi jalan saat pertama dipakai.
 4. Ubah schema: edit `src/db/schema.ts`, lalu `bun run db:generate` dan commit folder `drizzle/`.
-5. "Sync data" butuh Chrome login minpakuIN (`bun run scrape -- --chrome` di packages/scraper). Chrome harus di PC yang sama.
+5. Hanya bila `MINPAKU_HEADLESS` tidak diisi: "Sync data" butuh Chrome login minpakuIN (`bun run scrape -- --chrome` di packages/scraper). Chrome harus di PC yang sama.
 6. Backup = salin file `data/osaka.db`.
 
 Decisions: `plans/decisions-web.md`.
